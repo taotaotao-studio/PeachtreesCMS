@@ -443,12 +443,22 @@ body {
 /* Big picture */
 .main-big-picture-cover {
   position: relative;
+  width: 100%;
   height: 100vh;
-  min-height: 960px;
+  height: 100dvh;
+  flex: 0 0 auto;
+  overflow: hidden;
   background: #212529;
+  --swiper-theme-color: #ffffff;
+  --swiper-navigation-size: 36px;
+  --swiper-navigation-sides-offset: 20px;
 }
 
-.main-big-picture-swiper {
+.main-big-picture-swiper,
+.main-big-picture-swiper .swiper-slide,
+.main-big-picture-single {
+  position: relative;
+  width: 100%;
   height: 100%;
 }
 
@@ -458,6 +468,33 @@ body {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  object-fit: cover;
+  display: block;
+}
+
+.main-big-picture-cover .swiper-button-prev,
+.main-big-picture-cover .swiper-button-next {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.main-big-picture-cover .swiper-button-prev:hover,
+.main-big-picture-cover .swiper-button-next:hover {
+  background: rgba(46, 139, 87, 0.85);
+  transform: scale(1.06);
+}
+
+.main-big-picture-cover .swiper-button-prev svg,
+.main-big-picture-cover .swiper-button-next svg {
+  width: 14px;
+  height: 14px;
 }
 
 .main-big-picture-cover .caption {

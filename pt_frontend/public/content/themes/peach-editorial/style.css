@@ -465,19 +465,26 @@ iframe {
    Big-Picture Cover (Full-Bleed Photography & Video Showcase)
    ========================================================================== */
 
+body:has(.main-big-picture-cover) {
+  border-top: none;
+}
+
 .main-big-picture-cover {
   position: relative;
   width: 100%;
-  height: min(76vh, 760px);
-  min-height: 420px;
+  height: 100vh;
+  height: 100dvh;
+  flex: 0 0 auto;
   background-color: #161412;
   overflow: hidden;
   --swiper-theme-color: #faf8f5;
-  --swiper-navigation-size: 18px;
-  --swiper-pagination-bottom: 1.25rem;
+  --swiper-navigation-size: 36px;
+  --swiper-navigation-sides-offset: 20px;
+  --swiper-pagination-bottom: 1.5rem;
 }
 
 .main-big-picture-swiper,
+.main-big-picture-swiper .swiper-slide,
 .main-big-picture-single {
   position: relative;
   width: 100%;
@@ -524,15 +531,21 @@ iframe {
 
 .main-big-picture-cover .swiper-button-prev,
 .main-big-picture-cover .swiper-button-next {
-  width: 44px;
-  height: 44px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
-  background-color: rgba(20, 17, 15, 0.42);
+  background-color: rgba(20, 17, 15, 0.38);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.22);
   color: #faf8f5;
   transition: background-color var(--pt-transition), transform var(--pt-transition);
+}
+
+.main-big-picture-cover .swiper-button-prev svg,
+.main-big-picture-cover .swiper-button-next svg {
+  width: 14px;
+  height: 14px;
 }
 
 .main-big-picture-cover .swiper-button-prev:hover,
@@ -1413,13 +1426,8 @@ iframe {
     padding-left: 0.75rem;
   }
 
-  .main-big-picture-cover {
-    height: 58vh;
-    min-height: 320px;
-  }
-
   .main-big-picture-cover .caption {
-    padding: 3rem 1.15rem 1.65rem;
+    padding: 3rem 1.15rem 2.25rem;
   }
 }
 

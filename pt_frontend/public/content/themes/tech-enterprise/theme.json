@@ -1,0 +1,8 @@
+{
+  "name": "Tech Enterprise",
+  "description": "A crisp, high-trust corporate and engineering newsroom theme crafted for technology enterprises, SaaS updates, and product announcements.",
+  "version": "1.0.0",
+  "author": "PeachtreesCMS",
+  "entry_css": "style.css",
+  "thumbnail": "thumbnail.svg"
+}
