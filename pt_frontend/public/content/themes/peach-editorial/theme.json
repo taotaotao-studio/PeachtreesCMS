@@ -1,0 +1,8 @@
+{
+  "name": "Peach Editorial",
+  "description": "A refined warm-paper editorial theme crafted for effortless reading, rich prose, and full-bleed photography.",
+  "version": "1.0.0",
+  "author": "PeachtreesCMS",
+  "entry_css": "style.css",
+  "thumbnail": "thumbnail.svg"
+}
