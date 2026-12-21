@@ -15,7 +15,8 @@ export default function Settings() {
         site_title: '',
         footer_text: '',
         default_lang: 'zh-CN',
-        show_logo: false
+        show_logo: false,
+        show_rss: true
     })
 
     useEffect(() => {
@@ -31,7 +32,8 @@ export default function Settings() {
                     site_title: res.data.site_title || '',
                     footer_text: res.data.footer_text || '',
                     default_lang: res.data.default_lang || 'zh-CN',
-                    show_logo: res.data.show_logo === '1' || res.data.show_logo === true
+                    show_logo: res.data.show_logo === '1' || res.data.show_logo === true,
+                    show_rss: res.data.show_rss !== '0' && res.data.show_rss !== false
                 })
             }
         } catch (err) {
@@ -47,7 +49,8 @@ export default function Settings() {
         try {
             const dataToSave = {
                 ...settings,
-                show_logo: settings.show_logo ? '1' : '0'
+                show_logo: settings.show_logo ? '1' : '0',
+                show_rss: settings.show_rss ? '1' : '0'
             }
             await optionsAPI.update(dataToSave)
             if (refetchSettings) {
@@ -132,6 +135,41 @@ export default function Settings() {
                         </div>
 
                         <div className="mb-4">
+                            <label className="form-label fw-bold">{lang('showRss')}</label>
+                            <div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_rss"
+                                        id="show_rss_yes"
+                                        value="1"
+                                        checked={settings.show_rss === true}
+                                        onChange={() => setSettings({ ...settings, show_rss: true })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_rss_yes">
+                                        {lang('yes')}
+                                    </label>
+                                </div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_rss"
+                                        id="show_rss_no"
+                                        value="0"
+                                        checked={settings.show_rss === false}
+                                        onChange={() => setSettings({ ...settings, show_rss: false })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_rss_no">
+                                        {lang('no')}
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="form-text">{lang('showRssHelp')}</div>
+                        </div>
+
+                        <div className="mb-4">
                             <label className="form-label fw-bold">{lang('defaultLanguage')}</label>
                             <select
                                 className="form-select"
@@ -141,6 +179,7 @@ export default function Settings() {
                                 <option value="zh-CN">{lang('chineseSimplified')}</option>
                                 <option value="en-US">{lang('english')}</option>
                                 <option value="ja-JP">{lang('japanese')}</option>
+                                <option value="ko-KR">{lang('korean')}</option>
                                 <option value="de-DE">{lang('german')}</option>
                                 <option value="fr-FR">{lang('french')}</option>
                                 <option value="es-ES">{lang('spanish')}</option>

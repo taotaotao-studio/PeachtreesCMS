@@ -22,6 +22,7 @@ $publicKeys = [
     'footer_text',
     'default_lang',
     'show_logo',
+    'show_rss',
     'comments_enabled',
     'site_description',
 ];

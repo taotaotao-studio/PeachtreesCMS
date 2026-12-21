@@ -38,7 +38,7 @@ function detectAPILanguage(): string {
     
     // Check for explicit lang parameter (GET or POST)
     $langParam = $_GET['lang'] ?? $_POST['lang'] ?? '';
-    if ($langParam !== '' && in_array($langParam, ['en', 'zh', 'jp', 'de', 'fr', 'es'], true)) {
+    if ($langParam !== '' && in_array($langParam, ['en', 'zh', 'jp', 'ko', 'de', 'fr', 'es'], true)) {
         $detected = $langParam;
         return $detected;
     }
@@ -66,7 +66,7 @@ function detectAPILanguage(): string {
                 $detected = 'jp';
                 return $detected;
             }
-            if (in_array($lang, ['en', 'zh', 'de', 'fr', 'es'], true)) {
+            if (in_array($lang, ['en', 'zh', 'ko', 'de', 'fr', 'es'], true)) {
                 $detected = $lang;
                 return $detected;
             }
@@ -97,6 +97,7 @@ function getAvailableLanguages(): array {
         'en' => 'English',
         'zh' => '中文',
         'jp' => '日本語',
+        'ko' => '한국어',
         'de' => 'Deutsch',
         'fr' => 'Français',
         'es' => 'Español',

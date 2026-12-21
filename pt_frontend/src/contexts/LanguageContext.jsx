@@ -4,13 +4,14 @@ import { languageUrl } from '../utils/path'
 
 const LanguageContext = createContext(null)
 
-const SUPPORTED_LANGS = ['zh-CN', 'en-US', 'ja-JP', 'de-DE', 'fr-FR', 'es-ES']
+const SUPPORTED_LANGS = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES']
 
 // <html lang> 映射：ja-JP -> ja 等，与文档描述一致（此前非中文一律写 'en'）
 const HTML_LANG_MAP = {
   'zh-CN': 'zh-CN',
   'en-US': 'en',
   'ja-JP': 'ja',
+  'ko-KR': 'ko',
   'de-DE': 'de',
   'fr-FR': 'fr',
   'es-ES': 'es'
@@ -18,7 +19,7 @@ const HTML_LANG_MAP = {
 
 const LANG_STORAGE_KEY = 'pt_language'
 
-/** navigator.languages 与支持的六种语言做精确/前缀匹配 */
+/** navigator.languages 与支持的语言做精确/前缀匹配 */
 function detectBrowserLanguage() {
   if (typeof navigator === 'undefined') return null
   const candidates = navigator.languages || [navigator.language || '']

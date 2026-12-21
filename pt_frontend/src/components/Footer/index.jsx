@@ -13,7 +13,12 @@ export default function Footer() {
     <footer className="footer">
       <div className="inner">
         <div className="footer-text" dangerouslySetInnerHTML={{ __html: safeHtml }} />
-        <p>Powered by <a href="https://github.com/taotaotao-studio/PeachtreesCMS" target="_blank">PeachtreesCMS</a> · <a href={apiUrl('/rss.php')} target="_blank">RSS</a> </p>
+        <p>
+          Powered by <a href="https://github.com/taotaotao-studio/PeachtreesCMS" target="_blank" rel="noopener noreferrer">PeachtreesCMS</a>
+          {siteOptions.show_rss && (
+            <> · <a href={apiUrl('/rss.php')} target="_blank" rel="noopener noreferrer">RSS</a></>
+          )}
+        </p>
       </div>
     </footer>
   )

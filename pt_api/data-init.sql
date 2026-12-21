@@ -99,7 +99,8 @@ INSERT INTO `pt_options` (`id`, `option_key`, `option_value`, `created_at`, `upd
 	(2, 'footer_text', '', '2026-03-24 17:18:52', '2026-03-24 17:25:13'),
 	(3, 'default_lang', 'zh-CN', '2026-03-24 17:18:52', '2026-06-11 21:58:53'),
 	(4, 'plugin_enabled_mail-publish', '0', '2026-03-30 17:36:44', '2026-03-30 17:36:48'),
-	(13, 'show_logo', '1', '2026-04-10 00:57:05', '2026-04-10 00:57:05');
+	(13, 'show_logo', '1', '2026-04-10 00:57:05', '2026-04-10 00:57:05'),
+	(14, 'show_rss', '1', '2026-04-10 00:57:05', '2026-04-10 00:57:05');
 
 -- Table: pt_patterns
 CREATE TABLE IF NOT EXISTS `pt_patterns` (

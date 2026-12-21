@@ -16,6 +16,7 @@ export default function AdminLayout() {
     'zh-CN': lang('chineseSimplified'),
     'en-US': lang('english'),
     'ja-JP': lang('japanese'),
+    'ko-KR': lang('korean'),
     'de-DE': lang('german'),
     'fr-FR': lang('french'),
     'es-ES': lang('spanish')
