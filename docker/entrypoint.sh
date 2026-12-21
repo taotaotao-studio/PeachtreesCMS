@@ -32,14 +32,27 @@ if [ ! -f "$ENV_FILE" ]; then
     chown www-data:www-data "$ENV_FILE"
 fi
 
-# --- 2. populate a fresh content/ volume ------------------------------------
+# --- 2. populate a fresh content/ volume & refresh bundled themes/patterns --
 mkdir -p /var/www/html/content
 if [ ! -f /var/www/html/content/.initialized ]; then
     # -n: never overwrite user data already present in the volume
     cp -an /opt/pt-content-default/. /var/www/html/content/
     touch /var/www/html/content/.initialized
-    chown -R www-data:www-data /var/www/html/content
 fi
+
+# Refresh bundled themes and patterns on image upgrades while preserving
+# user-installed custom themes/patterns and content/uploads/
+for sub in themes patterns; do
+    if [ -d "/opt/pt-content-default/$sub" ]; then
+        mkdir -p "/var/www/html/content/$sub"
+        for pkg in "/opt/pt-content-default/$sub"/*; do
+            [ -e "$pkg" ] || continue
+            name=$(basename "$pkg")
+            rm -rf "/var/www/html/content/$sub/$name"
+            cp -a "$pkg" "/var/www/html/content/$sub/$name"
+        done
+    fi
+done
 
 # --- 3. runtime dirs ---------------------------------------------------------
 mkdir -p /var/www/sessions /var/www/html/content/uploads

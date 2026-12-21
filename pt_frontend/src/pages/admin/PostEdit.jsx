@@ -89,7 +89,14 @@ export default function PostEdit({ forcedPostType = null }) {
       if (res.success) {
         setTags(res.data)
         if (!isEdit && res.data.length > 0) {
-          setForm(prev => ({ ...prev, tag: res.data[0].tag }))
+          setForm(prev => {
+            const wasClean = baselineRef.current === null || JSON.stringify(prev) === baselineRef.current
+            const next = { ...prev, tag: res.data[0].tag }
+            if (wasClean) {
+              baselineRef.current = JSON.stringify(next)
+            }
+            return next
+          })
         }
       }
     } catch (err) {

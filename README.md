@@ -162,7 +162,7 @@ docker compose pull && docker compose up -d
 ```bash
 git clone <repository-url>
 cd PeachtreesCMS
-pnpm install # 在根目录安装工作区依赖
+pnpm --dir pt_frontend install # 安装前端依赖
 ```
 
 ### 2. 启动开发服务器

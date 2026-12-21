@@ -1,12 +1,10 @@
 <?php
 /**
- * PeachtreesCMS API - Security helpers (rate limiting)
+ * PeachtreesCMS API - Security helpers (atomic file-based rate limiting)
  *
- * File-based fixed-window rate limiter. Counters live in pt_api/rate_limits/
- * (override with RATE_LIMIT_DIR in .env), which is protected from web access
- * the same way as pt_api/sessions: the root .htaccess / nginx rules deny
- * pt_api/(sessions|rate_limits), and a deny-all .htaccess guard is written
- * into the directory as a second layer.
+ * File-based fixed-window rate limiter using flock() over a single fopen('c+')
+ * handle so concurrent requests cannot race between read and write.
+ * Counters live in pt_api/rate_limits/ (override with RATE_LIMIT_DIR in .env).
  */
 
 if (!function_exists('ptRateLimitDir')) {
@@ -42,44 +40,139 @@ if (!function_exists('ptClientIp')) {
     }
 }
 
+if (!function_exists('ptRateLimitGc')) {
+    /** Opportunistically prune stale counter files (1% chance per call). */
+    function ptRateLimitGc(string $dir, int $maxAgeSec): void {
+        if (mt_rand(1, 100) !== 1) {
+            return;
+        }
+        $cutoff = time() - max($maxAgeSec, 3600);
+        $files = @glob($dir . '/*.json');
+        if (!is_array($files)) {
+            return;
+        }
+        foreach ($files as $f) {
+            $mtime = @filemtime($f);
+            if ($mtime !== false && $mtime < $cutoff) {
+                @unlink($f);
+            }
+        }
+    }
+}
+
 if (!function_exists('ptRateLimitCheck')) {
     /**
-     * Fixed-window limiter. Returns true when the action is still ALLOWED
-     * (fewer than $max attempts recorded within the current window).
-     * Does NOT record anything — pair failures with ptRateLimitRecord().
+     * Fixed-window limiter check (atomic shared/exclusive lock).
+     * Returns true when fewer than $max attempts are recorded in the active window.
+     * Does NOT increment the counter — pair failures with ptRateLimitRecord().
      */
     function ptRateLimitCheck(string $key, int $max, int $windowSec): bool {
         $file = ptRateLimitDir() . '/' . hash('sha256', $key) . '.json';
-        $now = time();
-        $data = ['count' => 0, 'start' => $now];
-        if (is_file($file)) {
-            $decoded = json_decode((string)file_get_contents($file), true);
-            if (is_array($decoded) && isset($decoded['count'], $decoded['start'])) {
-                if ($now - (int)$decoded['start'] > $windowSec) {
-                    // Window expired — start a fresh one
-                    @unlink($file);
-                    return true;
-                }
-                $data = $decoded;
-            }
+        if (!is_file($file)) {
+            return true;
         }
-        return (int)$data['count'] < $max;
+        $fp = @fopen($file, 'r');
+        if ($fp === false) {
+            return true;
+        }
+        try {
+            if (!flock($fp, LOCK_SH)) {
+                return true;
+            }
+            $raw = stream_get_contents($fp);
+            flock($fp, LOCK_UN);
+            $decoded = json_decode((string)$raw, true);
+            if (!is_array($decoded) || !isset($decoded['count'], $decoded['start'])) {
+                return true;
+            }
+            if (time() - (int)$decoded['start'] > $windowSec) {
+                return true;
+            }
+            return (int)$decoded['count'] < $max;
+        } finally {
+            fclose($fp);
+        }
     }
 }
 
 if (!function_exists('ptRateLimitRecord')) {
-    /** Record one attempt for $key (failures only, by convention). */
+    /** Atomically record one attempt for $key inside a single flock() critical section. */
     function ptRateLimitRecord(string $key, int $windowSec): void {
-        $file = ptRateLimitDir() . '/' . hash('sha256', $key) . '.json';
-        $now = time();
-        $data = ['count' => 0, 'start' => $now];
-        if (is_file($file)) {
-            $decoded = json_decode((string)file_get_contents($file), true);
-            if (is_array($decoded) && isset($decoded['count'], $decoded['start']) && $now - (int)$decoded['start'] <= $windowSec) {
-                $data = $decoded;
-            }
+        $dir = ptRateLimitDir();
+        $file = $dir . '/' . hash('sha256', $key) . '.json';
+        $fp = @fopen($file, 'c+');
+        if ($fp === false) {
+            return;
         }
-        $data['count'] = (int)$data['count'] + 1;
-        @file_put_contents($file, json_encode($data), LOCK_EX);
+        try {
+            if (!flock($fp, LOCK_EX)) {
+                return;
+            }
+            $now = time();
+            $raw = stream_get_contents($fp);
+            $decoded = json_decode((string)$raw, true);
+            $data = ['count' => 0, 'start' => $now];
+            if (is_array($decoded) && isset($decoded['count'], $decoded['start']) && ($now - (int)$decoded['start'] <= $windowSec)) {
+                $data = [
+                    'count' => (int)$decoded['count'],
+                    'start' => (int)$decoded['start'],
+                ];
+            }
+            $data['count']++;
+
+            rewind($fp);
+            ftruncate($fp, 0);
+            fwrite($fp, json_encode($data));
+            fflush($fp);
+            flock($fp, LOCK_UN);
+        } finally {
+            fclose($fp);
+        }
+        ptRateLimitGc($dir, $windowSec);
+    }
+}
+
+if (!function_exists('ptRateLimitConsume')) {
+    /**
+     * Atomically check AND record one attempt in a single flock() critical section.
+     * Returns true when allowed (and increments), false when limit is exceeded.
+     */
+    function ptRateLimitConsume(string $key, int $max, int $windowSec): bool {
+        $dir = ptRateLimitDir();
+        $file = $dir . '/' . hash('sha256', $key) . '.json';
+        $fp = @fopen($file, 'c+');
+        if ($fp === false) {
+            return true;
+        }
+        $allowed = true;
+        try {
+            if (!flock($fp, LOCK_EX)) {
+                return true;
+            }
+            $now = time();
+            $raw = stream_get_contents($fp);
+            $decoded = json_decode((string)$raw, true);
+            $data = ['count' => 0, 'start' => $now];
+            if (is_array($decoded) && isset($decoded['count'], $decoded['start']) && ($now - (int)$decoded['start'] <= $windowSec)) {
+                $data = [
+                    'count' => (int)$decoded['count'],
+                    'start' => (int)$decoded['start'],
+                ];
+            }
+            if ($data['count'] >= $max) {
+                $allowed = false;
+            } else {
+                $data['count']++;
+                rewind($fp);
+                ftruncate($fp, 0);
+                fwrite($fp, json_encode($data));
+                fflush($fp);
+            }
+            flock($fp, LOCK_UN);
+        } finally {
+            fclose($fp);
+        }
+        ptRateLimitGc($dir, $windowSec);
+        return $allowed;
     }
 }

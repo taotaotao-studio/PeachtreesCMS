@@ -37,8 +37,12 @@ server {
     index index.html;
     server_name your-domain.com;
 
-    # 拒绝访问所有以点 (.) 开头的隐藏敏感文件或目录（如 .env, .installed, .git）
-    location ~ /\\. {
+    # 允许上传较大媒体文件（Nginx 默认仅 1m，上传图片/视频易触发 413）
+    client_max_body_size 50m;
+
+    # 拒绝访问以点 (.) 开头的隐藏敏感文件或目录（如 .env, .installed, .git），
+    # 同时放行 /.well-known 以支持 Let's Encrypt ACME 证书校验
+    location ~ /\.(?!well-known) {
         deny all;
         return 404;
         log_not_found off;

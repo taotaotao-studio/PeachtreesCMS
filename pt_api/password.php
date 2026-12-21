@@ -1,8 +1,12 @@
 <?php
 /**
  * PeachtreesCMS API - Password Utilities
- * Unified password hashing and verification.
+ * Unified password hashing, verification, and minimum length constant.
  */
+
+if (!defined('PT_MIN_PASSWORD_LENGTH')) {
+    define('PT_MIN_PASSWORD_LENGTH', 8);
+}
 
 /**
  * Generate password hash

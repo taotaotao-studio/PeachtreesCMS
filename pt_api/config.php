@@ -5,59 +5,8 @@
  * Sensitive information is read from .env file
  */
 
-// Load environment variables from .env file
-function loadEnv($file) {
-    if (!file_exists($file)) {
-        return false;
-    }
-
-    $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
-    foreach ($lines as $line) {
-        // Skip comment lines
-        if (strpos(trim($line), '#') === 0) {
-            continue;
-        }
-
-        // Parse KEY=VALUE
-        if (strpos($line, '=') !== false) {
-            list($key, $value) = explode('=', $line, 2);
-            $key = trim($key);
-            $value = trim($value);
-
-            // Remove surrounding quotes
-            if ((strpos($value, '"') === 0 && strrpos($value, '"') === strlen($value) - 1) ||
-                (strpos($value, "'") === 0 && strrpos($value, "'") === strlen($value) - 1)) {
-                $value = substr($value, 1, -1);
-            }
-
-            // Set to $_ENV and putenv
-            $_ENV[$key] = $value;
-            putenv("$key=$value");
-        }
-    }
-    return true;
-}
-
-// Load .env file — optional override for production config
-// If .env is absent, built-in defaults below will be used
-$searchDirs = [__DIR__];
-$parent = __DIR__;
-for ($i = 0; $i < 3; $i++) {
-    $next = dirname($parent);
-    if ($next === $parent) break; // reached filesystem root
-    $searchDirs[] = $next;
-    $parent = $next;
-}
-
-// .env found anywhere in parent chain will override defaults
-foreach ($searchDirs as $dir) {
-    if (loadEnv($dir . '/.env')) {
-        break;
-    }
-}
-
-// .env.local in pt_api/ overrides for local development
-loadEnv(__DIR__ . '/.env.local');
+// Load environment variables once (shared with cors.php)
+require_once __DIR__ . '/env.php';
 
 // Database configuration — defaults used when .env is absent
 define('DB_HOST', $_ENV['DB_HOST'] ?? 'localhost');

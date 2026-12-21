@@ -1,26 +1,16 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
-import { authAPI, pluginsAPI } from '../../services/api'
+import { pluginsAPI } from '../../services/api'
 import { useEffect, useMemo, useState } from 'react'
 import { publicUrl } from '../../utils/path'
 
 export default function AdminLayout() {
-  const { user, logout } = useAuth()
+  const { user, installPhpExists, logout } = useAuth()
   const { lang, language, setLanguage } = useLanguage()
   const [plugins, setPlugins] = useState([])
-  const [installPhpExists, setInstallPhpExists] = useState(false)
 
   const isAdmin = user?.role === 1
-
-  useEffect(() => {
-    // Security banner: install.php left on the server is a re-install risk
-    authAPI.check().then((res) => {
-      if (res?.data?.installPhpExists) {
-        setInstallPhpExists(true)
-      }
-    }).catch(() => {})
-  }, [])
 
   const langNames = {
     'zh-CN': lang('chineseSimplified'),

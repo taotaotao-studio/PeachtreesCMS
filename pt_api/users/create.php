@@ -44,8 +44,8 @@ if (empty($password)) {
     error('Password cannot be empty');
 }
 
-if (strlen($password) < 8) {
-    error('Password must be at least 8 characters');
+if (strlen($password) < PT_MIN_PASSWORD_LENGTH) {
+    error('Password must be at least ' . PT_MIN_PASSWORD_LENGTH . ' characters');
 }
 
 if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {

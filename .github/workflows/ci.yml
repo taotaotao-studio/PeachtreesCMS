@@ -52,7 +52,7 @@ jobs:
 
       - name: Verify required PHP extensions inside the image
         run: |
-          docker run --rm peachtrees-ci php -m | tee /tmp/mods.txt
+          docker run --rm --entrypoint php peachtrees-ci -m | tee /tmp/mods.txt
           grep -qx 'pdo_mysql' /tmp/mods.txt
           grep -qx 'gd' /tmp/mods.txt
           grep -qx 'zip' /tmp/mods.txt

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { commentsAPI, postsAPI } from '../../services/api'
+import { commentsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { publicUrl } from '../../utils/path'
 import Pager from '../../components/Pager'
@@ -36,38 +36,29 @@ export default function Comments() {
 
       const res = await commentsAPI.getList(params)
       if (res.success) {
-        setComments(res.data.comments)
+        const list = res.data.comments || []
+        setComments(list)
         setPagination(res.data.pagination)
-        loadPostsInfo(res.data.comments)
+        const postsMap = {}
+        for (const c of list) {
+          if (c.post_title !== undefined && c.post_title !== null) {
+            postsMap[c.post_id] = {
+              id: c.post_id,
+              title: c.post_title,
+              slug: c.post_slug,
+              active: c.post_active
+            }
+          } else {
+            postsMap[c.post_id] = null
+          }
+        }
+        setPosts(postsMap)
       }
       setSelectedIds(new Set())
     } catch (err) {
       console.error('Failed to load comments:', err)
     } finally {
       setLoading(false)
-    }
-  }
-
-  const loadPostsInfo = async (commentsList) => {
-    const postIds = [...new Set(commentsList.map(c => c.post_id))]
-    const postsMap = {}
-
-    try {
-      await Promise.all(
-        postIds.map(async (postId) => {
-          try {
-            const res = await postsAPI.getOne(postId)
-            if (res.success) {
-              postsMap[postId] = res.data
-            }
-          } catch {
-            postsMap[postId] = null
-          }
-        })
-      )
-      setPosts(postsMap)
-    } catch (err) {
-      console.error('Failed to load posts info:', err)
     }
   }
 

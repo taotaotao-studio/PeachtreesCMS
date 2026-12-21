@@ -7,10 +7,23 @@
 require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
+require_once __DIR__ . '/../security.php';
 
 // Only accept POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     error('Method not allowed', 405);
+}
+
+// Rate limiting per IP: separate buckets for captcha failures and comment posts
+$clientIp = ptClientIp();
+$captchaFailKey = 'comment_captcha:' . $clientIp;
+$commentPostKey = 'comment_post:' . $clientIp;
+
+if (!ptRateLimitCheck($captchaFailKey, 15, 600)) {
+    error('Too many invalid captcha attempts. Please try again later.', 429);
+}
+if (!ptRateLimitCheck($commentPostKey, 10, 600)) {
+    error('Too many comments submitted. Please try again later.', 429);
 }
 
 // Get request parameters
@@ -49,7 +62,8 @@ if (empty($content)) {
     error('Comment content cannot be empty');
 }
 
-if (strlen($content) > 1000) {
+$contentLen = function_exists('mb_strlen') ? mb_strlen($content, 'UTF-8') : strlen($content);
+if ($contentLen > 1000) {
     error('Comment content cannot exceed 1000 characters');
 }
 
@@ -63,11 +77,17 @@ $captchaTime   = $_SESSION['captcha_time'] ?? 0;
 unset($_SESSION['captcha'], $_SESSION['captcha_time']);
 
 if ($storedCaptcha === null || strtoupper($captcha) !== strtoupper($storedCaptcha)) {
+    ptRateLimitRecord($captchaFailKey, 600);
     error('Invalid captcha');
 }
 // Reject captchas older than 5 minutes
 if (time() - $captchaTime > 300) {
+    ptRateLimitRecord($captchaFailKey, 600);
     error('Captcha expired, please refresh');
+}
+
+if (!ptRateLimitConsume($commentPostKey, 10, 600)) {
+    error('Too many comments submitted. Please try again later.', 429);
 }
 
 try {

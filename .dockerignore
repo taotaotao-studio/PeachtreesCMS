@@ -15,9 +15,14 @@ release-temp
 
 # Local secrets & runtime state — must NEVER enter an image
 pt_api/.env
-pt_api/.env.local
+pt_api/.env.*
+!pt_api/.env.example
 pt_api/.installed
 pt_api/sessions
+pt_api/rate_limits
+pt_frontend/.env
+pt_frontend/.env.*
+!pt_frontend/.env.example
 
 # Local dev attachments
 pt_frontend/public/content/uploads/**

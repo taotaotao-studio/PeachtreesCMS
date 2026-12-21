@@ -30,15 +30,30 @@ require_once __DIR__ . '/config.php';
  *
  * @return array|null User info `{id, username, nickname, email, role}` or null.
  */
-function getCurrentUser(): ?array {
+function getCurrentUser(bool $forceRefresh = false): ?array {
+    static $cachedUid = null;
+    static $cachedLoaded = false;
+    static $cachedUser = null;
+
     if (!isset($_SESSION['uid'])) {
+        $cachedUid = null;
+        $cachedLoaded = false;
+        $cachedUser = null;
         return null;
+    }
+
+    $uid = (int)$_SESSION['uid'];
+    // Per-request in-memory memoization: avoids hitting pt_users twice when
+    // requireAuth() and isAdmin() run in the same request, while preserving
+    // fail-closed DB authority across requests (never trusts session role).
+    if (!$forceRefresh && $cachedLoaded && $cachedUid === $uid) {
+        return $cachedUser;
     }
 
     try {
         $pdo = getDB();
         $stmt = $pdo->prepare("SELECT id, username, nickname, email, role FROM pt_users WHERE id = ?");
-        $stmt->execute([$_SESSION['uid']]);
+        $stmt->execute([$uid]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($user) {
             // Database is authoritative: keep the session identity keys in sync
@@ -46,23 +61,33 @@ function getCurrentUser(): ?array {
             $_SESSION['uid'] = $user['id'];
             $_SESSION['user'] = $user['username'];
             $_SESSION['role'] = (int)($user['role'] ?? 2);
-            return [
+            $resolved = [
                 'id' => (int)$user['id'],
                 'username' => $user['username'],
                 'nickname' => $user['nickname'] ?: $user['username'],
                 'email' => $user['email'],
                 'role' => (int)($user['role'] ?? 2)
             ];
+            $cachedUid = $uid;
+            $cachedLoaded = true;
+            $cachedUser = $resolved;
+            return $resolved;
         }
 
         // Query succeeded but there is no such user -> treat as logged out.
         // Clear ONLY the identity keys (the session may still hold other data,
         // e.g. `captcha`, so it must not be destroyed wholesale).
         unset($_SESSION['uid'], $_SESSION['user'], $_SESSION['role']);
+        $cachedUid = null;
+        $cachedLoaded = false;
+        $cachedUser = null;
         return null;
     } catch (Throwable $e) {
         // Database unavailable -> fail closed. Never trust the session role.
         error_log('[auth] getCurrentUser DB failure: ' . $e->getMessage());
+        $cachedUid = null;
+        $cachedLoaded = false;
+        $cachedUser = null;
         return null;
     }
 }

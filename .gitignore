@@ -20,15 +20,19 @@ OPTIMIZATION-SUGGESTIONS.md
 # Logs
 *.log
 
-# sessions â€” runtime data, never commit; the deny-all .htaccess MUST be tracked
+# Runtime security data - never commit; keep deny-all .htaccess guards tracked
 pt_api/sessions/*
 !pt_api/sessions/.htaccess
+pt_api/rate_limits/*
+!pt_api/rate_limits/.htaccess
 
-# Environment (contains real credentials â€” never commit)
+# Environment (contains real credentials - never commit)
 pt_frontend/.env
-pt_frontend/.env.local
+pt_frontend/.env.*
+!pt_frontend/.env.example
 pt_api/.env
-pt_api/.env.local
+pt_api/.env.*
+!pt_api/.env.example
 
 # Install lock file
 pt_api/.installed
@@ -36,5 +40,6 @@ pt_api/.installed
 # Build and release archives
 release.zip
 release-temp/
-# ²¿ÊðÁÙÊ±²úÎï
+
+# éƒ¨ç½²ä¸´æ—¶äº§ç‰©
 .deploy-tmp/

@@ -34,8 +34,8 @@ if (empty($newPassword)) {
     error('Please enter new password');
 }
 
-if (strlen($newPassword) < 8) {
-    error('Password must be at least 8 characters');
+if (strlen($newPassword) < PT_MIN_PASSWORD_LENGTH) {
+    error('Password must be at least ' . PT_MIN_PASSWORD_LENGTH . ' characters');
 }
 
 if ($newPassword !== $confirmPassword) {

@@ -68,17 +68,23 @@ export default defineConfig(({ mode }) => {
         },
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules')) {
-              // Separate React core library chunk
-              if (['react', 'react-dom', 'react-router-dom'].some(pkg => id.includes(pkg))) {
+            const normalized = id.replace(/\\/g, '/')
+            if (normalized.includes('/node_modules/')) {
+              // Exact package-path match so @tiptap/react is never bundled into react-vendor
+              if (/\/node_modules\/(?:react|react-dom|react-router|react-router-dom|scheduler)\//.test(normalized)) {
                 return 'react-vendor'
               }
-              // Tiptap editor related
-              if (id.includes('@tiptap')) {
+              // Tiptap / ProseMirror editor (admin-only, lazy loaded)
+              if (
+                normalized.includes('/node_modules/@tiptap/') ||
+                normalized.includes('/node_modules/prosemirror-') ||
+                normalized.includes('/node_modules/orderedmap/') ||
+                normalized.includes('/node_modules/rope-sequence/')
+              ) {
                 return 'tiptap'
               }
-              // Swiper
-              if (id.includes('swiper')) {
+              // Swiper (post detail big-picture only)
+              if (normalized.includes('/node_modules/swiper/')) {
                 return 'swiper'
               }
             }

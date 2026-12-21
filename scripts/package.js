@@ -12,6 +12,7 @@ const ZIP_PATH = path.join(ROOT_DIR, 'release.zip');
 // Security filter — what must NEVER end up in the published archive.
 // ---------------------------------------------------------------------------
 const SESSION_DIR = 'sessions';
+const RATE_LIMIT_DIR = 'rate_limits';
 // The deny-all guard is part of the product and MUST ship; session payloads are
 // the opposite (they contain a PLAINTEXT captcha answer keyed by session id).
 const SESSION_ALLOWED_FILES = new Set(['.htaccess']);
@@ -30,9 +31,9 @@ function shouldSkipApiEntry(relative) {
   if (base === '.env' || base.startsWith('.env.')) return true;
   if (base === '.installed') return true;
 
-  // 2. Runtime session data. Compare by path SEGMENT (not string prefix) so a
-  //    sibling directory such as `sessions-old/` is not silently dropped.
-  if (parts[0] === SESSION_DIR) {
+  // 2. Runtime session & rate-limit data. Compare by path SEGMENT (not string prefix)
+  //    so a sibling directory such as `sessions-old/` is not silently dropped.
+  if (parts[0] === SESSION_DIR || parts[0] === RATE_LIMIT_DIR) {
     if (parts.length === 1) return false; // keep the (now empty) directory
     return !(parts.length === 2 && SESSION_ALLOWED_FILES.has(parts[1]));
   }
@@ -233,8 +234,8 @@ function main() {
       const psCommand = `Compress-Archive -Path "${TEMP_RELEASE_DIR}\\*" -DestinationPath "${ZIP_PATH}" -Force`;
       execSync(`powershell -NoProfile -Command "${psCommand}"`, { stdio: 'inherit' });
     } else {
-      // Use standard Unix zip command
-      execSync(`zip -r "${ZIP_PATH}" ./*`, { cwd: TEMP_RELEASE_DIR, stdio: 'inherit' });
+      // Use standard Unix zip command (`.` includes dotfiles such as root .htaccess)
+      execSync(`zip -r "${ZIP_PATH}" .`, { cwd: TEMP_RELEASE_DIR, stdio: 'inherit' });
     }
 
     // 7. Refuse to publish an archive that failed the leak check.

@@ -87,9 +87,13 @@ try {
                 cu.email,
                 cu.nickname,
                 cu.website,
-                cu.avatar
+                cu.avatar,
+                p.title AS post_title,
+                p.slug AS post_slug,
+                p.active AS post_active
             FROM pt_comments c
             LEFT JOIN pt_comment_users cu ON c.user_id = cu.id
+            LEFT JOIN pt_posts p ON c.post_id = p.id
             WHERE " . $whereClause . "
             ORDER BY c.created_at DESC
             LIMIT ? OFFSET ?";

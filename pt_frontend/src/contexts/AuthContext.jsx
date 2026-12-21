@@ -1,17 +1,14 @@
-import { createContext, useContext, useState, useEffect } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { authAPI } from '../services/api'
 
 const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
+  const [installPhpExists, setInstallPhpExists] = useState(false)
   const [loading, setLoading] = useState(true)
 
-  useEffect(() => {
-    checkAuth()
-  }, [])
-
-  const checkAuth = async () => {
+  const checkAuth = useCallback(async () => {
     try {
       const res = await authAPI.check()
       if (res.success && res.data.loggedIn) {
@@ -19,28 +16,42 @@ export function AuthProvider({ children }) {
       } else {
         setUser(null)
       }
+      setInstallPhpExists(Boolean(res?.data?.installPhpExists))
     } catch {
       setUser(null)
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
-  const login = async (username, password) => {
+  useEffect(() => {
+    checkAuth()
+  }, [checkAuth])
+
+  const login = useCallback(async (username, password) => {
     const res = await authAPI.login(username, password)
     if (res.success) {
       setUser(res.data)
     }
     return res
-  }
+  }, [])
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await authAPI.logout()
     setUser(null)
-  }
+  }, [])
+
+  const value = useMemo(() => ({
+    user,
+    installPhpExists,
+    loading,
+    login,
+    logout,
+    checkAuth
+  }), [user, installPhpExists, loading, login, logout, checkAuth])
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout, checkAuth }}>
+    <AuthContext.Provider value={value}>
       {children}
     </AuthContext.Provider>
   )

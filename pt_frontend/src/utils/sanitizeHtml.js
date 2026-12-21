@@ -38,7 +38,10 @@ const ALLOWED_ATTRIBUTES = {
 // 允许的 URL 协议/前缀（用于 href / src）
 // 站点相对路径前缀（content/ 为 CMS 用户内容目录；upload/theme/pattern 为
 // 1.0 前旧目录名，仅为存量数据渲染兼容而保留）+ 常见协议/锚点
-const SAFE_URL_PREFIXES = ['http://', 'https://', '//', '/', './', '../', '#', 'mailto:', 'content/', 'upload/', 'theme/', 'pattern/']
+const SAFE_URL_PREFIXES = ['http://', 'https://', '/', './', '../', '#', 'mailto:', 'content/', 'upload/', 'theme/', 'pattern/']
+
+// 需要连同内部文本/子树一并彻底移除的危险标签（避免 script/style 内容变成可见文本）
+const DROP_CONTENT_TAGS = ['script', 'style', 'iframe', 'object', 'embed', 'noscript', 'template', 'textarea', 'title', 'svg', 'math']
 
 function isSafeUrl(value) {
   if (typeof value !== 'string') return false
@@ -46,8 +49,8 @@ function isSafeUrl(value) {
   const cleaned = value.replace(/[\x00-\x20\x7F]/g, '')
   if (!cleaned) return true
   const lower = cleaned.toLowerCase()
-  // 显式拒绝危险协议
-  if (/^(javascript|vbscript|data):/.test(lower)) return false
+  // 显式拒绝危险协议及协议相对外链 (//evil.com)
+  if (/^(javascript|vbscript|data):/.test(lower) || lower.startsWith('//')) return false
   return SAFE_URL_PREFIXES.some((prefix) => lower.startsWith(prefix))
 }
 
@@ -68,10 +71,16 @@ export function sanitizeHtml(html) {
       const tagName = element.tagName.toLowerCase()
 
       if (!ALLOWED_TAGS.includes(tagName)) {
-        // 移除禁止标签，但保留其子节点
-        while (element.firstChild) {
-          element.parentNode.insertBefore(element.firstChild, element)
+        if (DROP_CONTENT_TAGS.includes(tagName)) {
+          element.parentNode.removeChild(element)
+          return
         }
+        // 移除非白名单容器标签，但递归消毒其所有提升出来的子节点，防止嵌套 XSS 绕过
+        const promotedChildren = Array.from(element.childNodes)
+        promotedChildren.forEach((child) => {
+          element.parentNode.insertBefore(child, element)
+          cleanElement(child)
+        })
         element.parentNode.removeChild(element)
         return
       }

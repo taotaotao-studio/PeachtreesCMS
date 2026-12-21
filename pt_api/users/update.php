@@ -103,8 +103,8 @@ try {
 
     // Password
     if ($password !== '') {
-        if (strlen($password) < 6) {
-            error('Password must be at least 6 characters long');
+        if (strlen($password) < PT_MIN_PASSWORD_LENGTH) {
+            error('Password must be at least ' . PT_MIN_PASSWORD_LENGTH . ' characters long');
         }
         $fields[] = "`password_hash` = ?";
         $params[] = hashPassword($password);

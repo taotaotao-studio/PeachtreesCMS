@@ -125,7 +125,8 @@ export default function Users() {
       username: formData.get('username'),
       nickname: formData.get('nickname'),
       email: formData.get('email'),
-      password: formData.get('password')
+      password: formData.get('password'),
+      role: parseInt(formData.get('role') || '2', 10)
     }
 
     try {
@@ -201,7 +202,7 @@ export default function Users() {
                   placeholder={lang('passwordKeepPlaceholder')}
                   value={profileForm.password}
                   onChange={(e) => setProfileForm({ ...profileForm, password: e.target.value })}
-                  minLength={6}
+                  minLength={8}
                 />
               </div>
               <div className="col-12 text-end">
@@ -268,7 +269,7 @@ export default function Users() {
                         placeholder={lang('passwordKeepPlaceholder')}
                         value={editForm.password}
                         onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
-                        minLength={6}
+                        minLength={8}
                       />
                     </div>
                     <div className="col-md-3">
@@ -366,7 +367,7 @@ export default function Users() {
                         className="form-control"
                         placeholder={lang('password')}
                         required
-                        minLength={6}
+                        minLength={8}
                       />
                     </div>
                     <div className="col-md-3">
