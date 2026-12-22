@@ -23,6 +23,10 @@ $publicKeys = [
     'default_lang',
     'show_logo',
     'show_rss',
+    'nav_links',
+    'friend_links',
+    'show_archives',
+    'show_friend_links',
     'comments_enabled',
     'site_description',
 ];

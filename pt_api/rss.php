@@ -6,17 +6,19 @@
 
 require_once __DIR__ . '/cors.php';
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/post_types.php';
 
 header('Content-Type: application/xml; charset=utf-8');
 
 try {
     $pdo = getDB();
+    ensurePostTypeSchema($pdo);
 
-    // Get latest 30 published posts
-    $sql = "SELECT p.id, p.slug, p.title, p.content, p.created_at, t.display_name
+    // Get latest 30 published posts (include tweets, exclude works)
+    $sql = "SELECT p.id, p.slug, p.post_type, p.title, p.content, p.created_at, t.display_name
             FROM pt_posts p
             LEFT JOIN pt_tags t ON p.tag = t.tag
-            WHERE p.active = 1
+            WHERE p.active = 1 AND p.post_type != 'works'
             ORDER BY p.created_at DESC
             LIMIT 30";
     $stmt = $pdo->query($sql);
@@ -73,7 +75,8 @@ try {
     $xml .= "    <lastBuildDate>{$now}</lastBuildDate>\n";
 
     foreach ($posts as $post) {
-        $title = htmlspecialchars($post['title'], ENT_XML1);
+        $resolvedTitle = postFallbackTitle($post['title'] ?? '', $post['content'] ?? '', (int)$post['id']);
+        $title = htmlspecialchars($resolvedTitle, ENT_XML1);
         $identifier = ($post['slug'] ?? '') !== '' ? $post['slug'] : $post['id'];
         $link = "{$siteUrl}/#/post/{$identifier}";
         $description = htmlspecialchars(mb_substr(strip_tags($post['content']), 0, 500), ENT_XML1);

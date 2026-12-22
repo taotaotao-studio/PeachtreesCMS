@@ -3,6 +3,7 @@
   "description": "Two Column Theme",
   "version": "1.0.0",
   "author": "PeachtreesCMS",
+  "layout": "two-column",
   "entry_css": "style.css",
   "thumbnail": "thumbnail.svg"
 }

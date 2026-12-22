@@ -8,6 +8,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept GET requests
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -90,7 +91,8 @@ try {
                 cu.avatar,
                 p.title AS post_title,
                 p.slug AS post_slug,
-                p.active AS post_active
+                p.active AS post_active,
+                CASE WHEN (p.title IS NULL OR p.title = '') THEN LEFT(p.content, 200) ELSE NULL END AS post_content_preview
             FROM pt_comments c
             LEFT JOIN pt_comment_users cu ON c.user_id = cu.id
             LEFT JOIN pt_posts p ON c.post_id = p.id
@@ -104,6 +106,14 @@ try {
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     $comments = $stmt->fetchAll();
+
+    foreach ($comments as &$c) {
+        if (array_key_exists('post_title', $c) && trim((string)$c['post_title']) === '' && !empty($c['post_content_preview'])) {
+            $c['post_title'] = postFallbackTitle('', (string)$c['post_content_preview'], (int)$c['post_id']);
+        }
+        unset($c['post_content_preview']);
+    }
+    unset($c);
 
     // Based on flat parameter, decide whether to return tree structure or flat list
     if ($flat) {

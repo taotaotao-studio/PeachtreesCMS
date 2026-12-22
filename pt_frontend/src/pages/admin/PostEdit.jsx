@@ -12,6 +12,12 @@ function isMp4(path) {
   return /\.mp4($|\?)/i.test(path)
 }
 
+function hasRichContent(html) {
+  const raw = String(html || '')
+  if (raw.replace(/<[^>]*>/g, '').trim() !== '') return true
+  return /<(img|video|audio)\b/i.test(raw)
+}
+
 export default function PostEdit({ forcedPostType = null }) {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -89,9 +95,11 @@ export default function PostEdit({ forcedPostType = null }) {
       if (res.success) {
         setTags(res.data)
         if (!isEdit && res.data.length > 0) {
+          const defaultNormalTag = (res.data.find(t => t.tag !== 'works') || res.data[0]).tag
           setForm(prev => {
             const wasClean = baselineRef.current === null || JSON.stringify(prev) === baselineRef.current
-            const next = { ...prev, tag: res.data[0].tag }
+            const nextTag = prev.post_type === 'works' ? 'works' : defaultNormalTag
+            const next = { ...prev, tag: nextTag }
             if (wasClean) {
               baselineRef.current = JSON.stringify(next)
             }
@@ -140,11 +148,30 @@ export default function PostEdit({ forcedPostType = null }) {
   }
 
   const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value })
+    const { name, value } = e.target
+    if (name === 'post_type') {
+      setForm(prev => {
+        let nextTag = prev.tag
+        if (value === 'works') {
+          nextTag = 'works'
+        } else if (prev.tag === 'works') {
+          const fallback = tags.find(t => t.tag !== 'works')
+          if (fallback) nextTag = fallback.tag
+        }
+        return { ...prev, post_type: value, tag: nextTag }
+      })
+      return
+    }
+    setForm({ ...form, [name]: value })
   }
 
   const save = async (stay = false) => {
-    if (!form.title.trim()) {
+    if (form.post_type === 'tweet') {
+      if (!hasRichContent(form.content)) {
+        toast(lang('tweetContentRequired'), 'error')
+        return
+      }
+    } else if (!form.title.trim()) {
       toast(lang('required'), 'error')
       return
     }
@@ -154,13 +181,24 @@ export default function PostEdit({ forcedPostType = null }) {
       return
     }
 
+    if (form.post_type === 'works' && form.cover_media.length === 0) {
+      toast(lang('worksRequired'), 'error')
+      return
+    }
+
+    const payload = {
+      ...form,
+      title: form.post_type === 'tweet' ? '' : form.title,
+      tag: form.post_type === 'works' ? 'works' : form.tag
+    }
+
     setLoading(true)
     try {
       let res
       if (isEdit) {
-        res = await postsAPI.update({ id, ...form })
+        res = await postsAPI.update({ id, ...payload })
       } else {
-        res = await postsAPI.create(form)
+        res = await postsAPI.create(payload)
       }
       baselineRef.current = JSON.stringify(form)
       setDirty(false)
@@ -281,6 +319,12 @@ export default function PostEdit({ forcedPostType = null }) {
   }
 
   const isBigPicture = form.post_type === 'big-picture'
+  const isTweet = form.post_type === 'tweet'
+  const isWorks = form.post_type === 'works'
+  const needsCoverMedia = isBigPicture || isWorks
+  const selectableTags = isWorks
+    ? tags.filter(t => t.tag === 'works')
+    : tags.filter(t => t.tag !== 'works' || form.tag === 'works')
 
   return (
     <div>
@@ -302,17 +346,24 @@ export default function PostEdit({ forcedPostType = null }) {
           <div className="col-md-9">
             <div className="card shadow-sm mb-4">
               <div className="card-body">
-                {/* 1. Article Title */}
-                <div className="mb-3">
-                  <label className="form-label fw-bold">{lang('postTitle')} *</label>
-                  <input type="text" name="title" className="form-control form-control-lg" value={form.title} onChange={handleChange} required />
-                </div>
+                {/* 1. Article Title (hidden for Tweet mode) */}
+                {!isTweet ? (
+                  <div className="mb-3">
+                    <label className="form-label fw-bold">{lang('postTitle')} *</label>
+                    <input type="text" name="title" className="form-control form-control-lg" value={form.title} onChange={handleChange} required />
+                  </div>
+                ) : (
+                  <div className="alert alert-light border small text-muted mb-3">
+                    <i className="bi bi-chat-left-quote me-2 text-primary"></i>
+                    {lang('tweetNoTitleHint')}
+                  </div>
+                )}
 
                 {/* 2. Article Post Type (Radio Buttons) */}
                 {!forcedPostType && (
                   <div className="mb-3">
                     <label className="form-label fw-bold d-block">{lang('postType')}</label>
-                    <div className="d-flex gap-4 my-2">
+                    <div className="d-flex flex-wrap gap-4 my-2">
                       <div className="form-check">
                         <input
                           className="form-check-input"
@@ -341,14 +392,44 @@ export default function PostEdit({ forcedPostType = null }) {
                           {lang('postTypeBigPicture')}
                         </label>
                       </div>
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="radio"
+                          name="post_type"
+                          id="postTypeTweet"
+                          value="tweet"
+                          checked={form.post_type === 'tweet'}
+                          onChange={handleChange}
+                        />
+                        <label className="form-check-label" htmlFor="postTypeTweet">
+                          {lang('postTypeTweet')}
+                        </label>
+                      </div>
+                      <div className="form-check">
+                        <input
+                          className="form-check-input"
+                          type="radio"
+                          name="post_type"
+                          id="postTypeWorks"
+                          value="works"
+                          checked={form.post_type === 'works'}
+                          onChange={handleChange}
+                        />
+                        <label className="form-check-label" htmlFor="postTypeWorks">
+                          {lang('postTypeWorks')}
+                        </label>
+                      </div>
                     </div>
                   </div>
                 )}
 
-                {/* 3. Big Picture Cover Media Manager (Rendered above Content, right below Post Type) */}
-                {isBigPicture && (
+                {/* 3. Cover Media Manager (Big Picture & Works) */}
+                {needsCoverMedia && (
                   <div className="mb-4 p-3 bg-light rounded border">
-                    <label className="form-label fw-bold">{lang('coverMedia')} *</label>
+                    <label className="form-label fw-bold">
+                      {isWorks ? lang('worksMedia') : lang('coverMedia')} *
+                    </label>
 
                     {/* Upload buttons */}
                     <div className="d-flex gap-2 mb-3">
@@ -516,9 +597,19 @@ export default function PostEdit({ forcedPostType = null }) {
 
               <div className="mb-3">
                 <label className="form-label">{lang('postCategory')}</label>
-                <select name="tag" className="form-select" value={form.tag} onChange={handleChange} required>
-                  {tags.map(t => <option key={t.id} value={t.tag}>{t.display_name}</option>)}
+                <select
+                  name="tag"
+                  className="form-select"
+                  value={isWorks ? 'works' : form.tag}
+                  onChange={handleChange}
+                  disabled={isWorks}
+                  required
+                >
+                  {selectableTags.map(t => <option key={t.id} value={t.tag}>{t.display_name}</option>)}
                 </select>
+                {isWorks && (
+                  <div className="form-text">{lang('worksCategoryLocked')}</div>
+                )}
               </div>
 
               <div className="mb-3">

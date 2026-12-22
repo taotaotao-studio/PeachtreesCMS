@@ -9,6 +9,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept PUT and POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -53,6 +54,10 @@ try {
     
     if (!$oldTag) {
         notFound('Tag not found');
+    }
+
+    if ($oldTag['tag'] === PT_WORKS_TAG && $tag !== PT_WORKS_TAG) {
+        error('Reserved category slug cannot be changed');
     }
     
     // Check if new slug is already used by another tag

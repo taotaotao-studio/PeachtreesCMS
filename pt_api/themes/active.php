@@ -29,6 +29,16 @@ try {
     }
 
     $theme['css_url'] = themePublicCssUrl($theme['slug'], $theme['entry_css']);
+
+    // Optional layout metadata from theme.json (e.g. "layout": "two-column")
+    $metaFile = themesBaseDir() . '/' . $theme['slug'] . '/theme.json';
+    if (is_file($metaFile)) {
+        $decoded = json_decode((string)file_get_contents($metaFile), true);
+        if (is_array($decoded) && !empty($decoded['layout']) && is_string($decoded['layout'])) {
+            $theme['layout'] = trim($decoded['layout']);
+        }
+    }
+
     success($theme, 'Active theme retrieved successfully');
 } catch (PDOException $e) {
     error_log('[peachtrees] Failed to get active theme: ' . $e->getMessage());

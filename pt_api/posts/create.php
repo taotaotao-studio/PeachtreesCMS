@@ -9,6 +9,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -41,13 +42,29 @@ if (!empty($input['created_at'])) {
 }
 $isFuture = $createdAt && strtotime($createdAt) > time();
 
-// Validate input
-if (empty($title)) {
-    error('Post title cannot be empty');
+// Validate post type first so type-specific rules apply cleanly
+if (!in_array($postType, PT_POST_TYPES, true)) {
+    error('Invalid post type');
+}
+
+if ($postType === 'works') {
+    $tag = PT_WORKS_TAG;
+}
+
+if ($postType === 'tweet') {
+    $title = '';
+    if (!hasPostContent($content)) {
+        error('Tweet content cannot be empty');
+    }
+} else {
+    if (empty($title)) {
+        error('Post title cannot be empty');
+    }
 }
 
 try {
     $pdo = getDB();
+    ensurePostTypeSchema($pdo);
 
     // Validate slug
 if (!empty($slug)) {
@@ -67,10 +84,6 @@ if (empty($tag)) {
     error('Please select a category');
 }
 
-if (!in_array($postType, ['normal', 'big-picture'], true)) {
-    error('Invalid post type');
-}
-
 if (!in_array($allowComments, [0, 1])) {
     error('Invalid comment switch value');
 }
@@ -79,8 +92,10 @@ if (!is_array($coverMedia)) {
     error('Invalid cover media format');
 }
 
-if ($postType === 'big-picture' && count($coverMedia) === 0) {
-    error('Big-picture post requires at least one cover media file');
+if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia) === 0) {
+    error($postType === 'works'
+        ? 'Work post requires at least one media file'
+        : 'Big-picture post requires at least one cover media file');
 }
     
     // Check if tag exists

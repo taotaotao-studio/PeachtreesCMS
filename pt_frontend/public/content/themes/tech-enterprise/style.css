@@ -1514,3 +1514,370 @@ body:has(.main-big-picture-cover) {
     padding: 0;
   }
 }
+
+
+/* ==========================================================================
+   Tweet Mode (Inline Note & Pure-CSS Horizontal Image Strip)
+   ========================================================================== */
+
+.post-item-tweet {
+  min-width: 0;
+}
+
+.tweet-body {
+  font-size: 0.96rem;
+  line-height: 1.78;
+  color: var(--pt-text);
+  margin-bottom: 0.95rem;
+}
+
+.tweet-body p {
+  margin: 0 0 0.65rem;
+}
+
+.tweet-body p:last-child {
+  margin-bottom: 0;
+}
+
+.tweet-media-strip {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 0.65rem;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  padding: 0.1rem 0 0.6rem;
+  margin-bottom: 0.95rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--pt-border-strong) transparent;
+}
+
+.tweet-media-item {
+  flex: 0 0 auto;
+  scroll-snap-align: start;
+  padding: 0;
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-sm);
+  background-color: var(--pt-surface-subtle);
+  overflow: hidden;
+  cursor: zoom-in;
+  height: 195px;
+  transition: border-color var(--pt-transition), box-shadow var(--pt-transition);
+}
+
+.tweet-media-item:hover {
+  border-color: var(--pt-accent-border);
+  box-shadow: var(--pt-shadow-sm);
+}
+
+.tweet-media-strip.is-single .tweet-media-item {
+  height: auto;
+  max-width: 100%;
+  max-height: 360px;
+}
+
+.tweet-media-item img {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: 76vw;
+  object-fit: cover;
+  transition: transform 0.22s ease;
+}
+
+.tweet-media-item:hover img {
+  transform: scale(1.03);
+}
+
+.tweet-meta-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.tweet-meta-left .tweet-time-link,
+.tweet-meta-left .tweet-detail-link {
+  padding: 0;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+  color: var(--pt-text-muted);
+  font-size: 0.8rem;
+}
+
+.tweet-meta-left .tweet-detail-link {
+  color: var(--pt-accent);
+  font-weight: 500;
+}
+
+.tweet-meta-left .tweet-time-link:hover,
+.tweet-meta-left .tweet-detail-link:hover {
+  background: transparent;
+  color: var(--pt-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ==========================================================================
+   Works Masonry Waterfall & Works detail gallery
+   ========================================================================== */
+
+.works-masonry {
+  column-count: 3;
+  column-gap: 1.25rem;
+}
+
+.work-card {
+  break-inside: avoid;
+  -webkit-column-break-inside: avoid;
+  margin-bottom: 1.25rem;
+  background-color: var(--pt-surface);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-lg);
+  box-shadow: var(--pt-shadow-xs);
+  overflow: hidden;
+  transition: transform var(--pt-transition), box-shadow var(--pt-transition), border-color var(--pt-transition);
+}
+
+.work-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--pt-shadow-md);
+  border-color: var(--pt-accent-border);
+}
+
+.work-card-link {
+  display: block;
+  color: inherit;
+}
+
+.work-card-media {
+  position: relative;
+  overflow: hidden;
+  background-color: #0b1120;
+}
+
+.work-card-media img,
+.work-card-media video {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.work-card:hover .work-card-media img {
+  transform: scale(1.03);
+}
+
+.work-card-placeholder {
+  aspect-ratio: 4 / 3;
+  background-color: var(--pt-surface-subtle);
+}
+
+.work-card-count {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  padding: 0.16rem 0.55rem;
+  border-radius: 5px;
+  background-color: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(226, 232, 240, 0.2);
+  color: #f8fafc;
+  font-family: var(--pt-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.work-card-info {
+  padding: 0.85rem 1rem;
+}
+
+.work-card-info h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.4;
+  color: var(--pt-ink-strong);
+}
+
+.work-card:hover .work-card-info h2 {
+  color: var(--pt-accent);
+}
+
+.work-card-info small {
+  font-family: var(--pt-font-mono);
+  color: var(--pt-text-muted);
+  font-size: 0.76rem;
+}
+
+.works-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 1.35rem;
+  margin-bottom: 1.75rem;
+}
+
+.works-item {
+  margin: 0;
+  text-align: center;
+}
+
+.works-media-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: zoom-in;
+}
+
+.works-media {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--pt-radius-md);
+  border: 1px solid var(--pt-border);
+  box-shadow: var(--pt-shadow-sm);
+}
+
+.works-caption {
+  margin-top: 0.55rem;
+  font-size: 0.85rem;
+  color: var(--pt-text-muted);
+}
+
+@media (max-width: 900px) {
+  .works-masonry {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 560px) {
+  .works-masonry {
+    column-count: 1;
+  }
+
+  .tweet-media-item {
+    height: 165px;
+  }
+}
+
+
+/* ==========================================================================
+   Unified Widgets (Single-Column Band & Two-Column Sidebar)
+   ========================================================================== */
+
+.widgets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 1.25rem;
+  margin-top: 2rem;
+}
+
+.layout-two-column .sidebar .widgets {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0;
+  margin-bottom: 1.5rem;
+}
+
+.widget {
+  background-color: var(--pt-surface);
+  border: 1px solid var(--pt-border);
+  border-radius: var(--pt-radius-lg);
+  box-shadow: var(--pt-shadow-xs);
+  padding: 1.2rem 1.35rem;
+}
+
+.widget-title {
+  margin: 0 0 0.8rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--pt-divider);
+  font-size: 0.9rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--pt-ink-strong);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.widget-title::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 0.88rem;
+  border-radius: 2px;
+  background: var(--pt-accent-gradient);
+}
+
+.widget-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.layout-single-column .widget-archives .widget-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.widget-list li a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.3rem 0.58rem;
+  border-radius: var(--pt-radius-sm);
+  font-size: 0.86rem;
+  color: var(--pt-text-secondary);
+  transition: color var(--pt-transition), background-color var(--pt-transition), border-color var(--pt-transition);
+}
+
+.layout-single-column .widget-archives .widget-list li a {
+  border: 1px solid var(--pt-border);
+  background-color: var(--pt-surface-subtle);
+  padding: 0.24rem 0.65rem;
+}
+
+.widget-list li a:hover,
+.widget-list li a.active {
+  color: var(--pt-accent);
+  background-color: var(--pt-accent-soft);
+}
+
+.layout-single-column .widget-archives .widget-list li a.active {
+  border-color: var(--pt-accent-border);
+  font-weight: 600;
+}
+
+.widget-count {
+  font-family: var(--pt-font-mono);
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--pt-text-muted);
+  background-color: var(--pt-surface-subtle);
+  padding: 0.05rem 0.45rem;
+  border-radius: 4px;
+}
+
+.layout-single-column .widget-archives .widget-count {
+  background-color: var(--pt-surface);
+}
+
+.widget-link-desc {
+  font-size: 0.76rem;
+  color: var(--pt-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 55%;
+}

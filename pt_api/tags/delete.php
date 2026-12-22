@@ -9,6 +9,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Accept DELETE and POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'DELETE' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -36,6 +37,10 @@ try {
     
     if (!$tag) {
         notFound('Tag not found');
+    }
+
+    if ($tag['tag'] === PT_WORKS_TAG) {
+        error('Cannot delete reserved category');
     }
     
     // Check if any posts use this tag

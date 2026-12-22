@@ -9,6 +9,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept PUT and POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -57,15 +58,7 @@ if ($id <= 0) {
     error('Invalid post ID');
 }
 
-if (empty($title)) {
-    error('Post title cannot be empty');
-}
-
-if (empty($tag)) {
-    error('Please select a category');
-}
-
-if (!in_array($postType, ['normal', 'big-picture'], true)) {
+if (array_key_exists('post_type', $input) && !in_array($postType, PT_POST_TYPES, true)) {
     error('Invalid post type');
 }
 
@@ -77,12 +70,9 @@ if (!is_array($coverMedia)) {
     error('Invalid cover media format');
 }
 
-if ($postType === 'big-picture' && count($coverMedia) === 0) {
-    error('Big-picture post requires at least one cover media file');
-}
-
 try {
     $pdo = getDB();
+    ensurePostTypeSchema($pdo);
 
     // Validate slug (if provided, need database connection to check for duplicates)
     if ($slug !== null && $slug !== '') {
@@ -121,6 +111,23 @@ try {
         $postType = $oldPost['post_type'];
     }
 
+    if ($postType === 'works') {
+        $tag = PT_WORKS_TAG;
+    }
+
+    if (empty($tag)) {
+        error('Please select a category');
+    }
+
+    if ($postType === 'tweet') {
+        $title = '';
+        if (!hasPostContent($content)) {
+            error('Tweet content cannot be empty');
+        }
+    } elseif (empty($title)) {
+        error('Post title cannot be empty');
+    }
+
     if ($allowComments === null) {
         $allowComments = $oldPost['allow_comments'];
     }
@@ -134,6 +141,12 @@ try {
         if (!is_array($coverMedia)) {
             $coverMedia = [];
         }
+    }
+
+    if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia) === 0) {
+        error($postType === 'works'
+            ? 'Work post requires at least one media file'
+            : 'Big-picture post requires at least one cover media file');
     }
 
     // Handle final slug value

@@ -26,12 +26,13 @@ CREATE TABLE IF NOT EXISTS `pt_tags` (
   `post_count` int DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `tag` (`tag`)
-) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `pt_tags` (`id`, `tag`, `display_name`, `page_style`, `post_count`) VALUES
 	(1, 'news', '新闻', NULL, 1),
 	(2, 'tech', '技术', NULL, 1),
-	(3, 'life', '生活', NULL, 0);
+	(3, 'life', '生活', NULL, 0),
+	(4, 'works', '作品', NULL, 0);
 
 -- Table: pt_users
 CREATE TABLE IF NOT EXISTS `pt_users` (
@@ -148,7 +149,7 @@ CREATE TABLE IF NOT EXISTS `pt_posts` (
   `id` int NOT NULL AUTO_INCREMENT,
   `user_id` int DEFAULT NULL,
   `tag` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
-  `post_type` enum('normal','big-picture') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'normal' COMMENT '文章类型',
+  `post_type` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'normal' COMMENT '文章类型: normal/big-picture/tweet/works',
   `page_style` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL,
   `title` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `slug` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '自定义URL标识',

@@ -55,6 +55,8 @@ export const authAPI = {
 export const postsAPI = {
   getList: (params = {}) =>
     api.get('/posts/index.php', { params }),
+  getArchives: () =>
+    api.get('/posts/archives.php'),
   getOne: (identifier) =>
     api.get('/posts/view.php', { params: { id: identifier } }),
   create: (data) =>

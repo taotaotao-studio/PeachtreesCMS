@@ -8,6 +8,7 @@
 require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept GET requests
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -18,12 +19,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 $page = max(1, intval($_GET['page'] ?? 1));
 $perPage = max(1, min(100, intval($_GET['perPage'] ?? 10)));
 $tag = $_GET['tag'] ?? null;
+$yearRaw = trim((string)($_GET['year'] ?? ''));
+$year = (preg_match('/^\d{4}$/', $yearRaw) === 1) ? intval($yearRaw) : null;
 // Optional list filters (admin UI):
 //   search  — title LIKE keyword
 //   status  — published | draft | scheduled (draft/scheduled require login)
 //   mine    — only the current user's posts (requires login)
 $search = trim((string)($_GET['search'] ?? ''));
 $statusFilter = trim((string)($_GET['status'] ?? ''));
+$postTypeFilter = trim((string)($_GET['post_type'] ?? ''));
 $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 // showInactive requires an authenticated user; anonymous visitors always see
 // only published posts. Non-admin authors see only their own inactive posts.
@@ -35,6 +39,7 @@ $offset = ($page - 1) * $perPage;
 
 try {
     $pdo = getDB();
+    ensurePostTypeSchema($pdo);
 
     // Build query conditions
     $conditions = [];
@@ -45,9 +50,26 @@ try {
         $params[] = $tag;
     }
 
+    if ($year !== null) {
+        $conditions[] = "p.created_at >= ? AND p.created_at < ?";
+        $params[] = sprintf('%04d-01-01 00:00:00', $year);
+        $params[] = sprintf('%04d-01-01 00:00:00', $year + 1);
+    }
+
+    if ($postTypeFilter !== '' && in_array($postTypeFilter, PT_POST_TYPES, true)) {
+        $conditions[] = "p.post_type = ?";
+        $params[] = $postTypeFilter;
+    } elseif (!$showInactive && !$tag) {
+        // Works are excluded from the main public article feed
+        // and collected under the reserved 'works' (作品) category instead.
+        $conditions[] = "p.post_type != 'works'";
+    }
+
     if ($search !== '') {
-        $conditions[] = "p.title LIKE ?";
-        $params[] = '%' . $search . '%';
+        $conditions[] = "(p.title LIKE ? OR p.content LIKE ?)";
+        $like = '%' . $search . '%';
+        $params[] = $like;
+        $params[] = $like;
     }
 
     if ($mineOnly) {
@@ -81,8 +103,10 @@ try {
     $countStmt->execute($params);
     $total = $countStmt->fetchColumn();
     
-    // Get post list
-    $listSql = "SELECT p.id, p.user_id, p.tag, p.post_type, p.title, p.slug, p.summary, p.cover_media, p.allow_comments, p.active, p.created_at, p.updated_at,
+    // Get post list (return content only for tweet posts so normal articles stay lightweight)
+    $listSql = "SELECT p.id, p.user_id, p.tag, p.post_type, p.title, p.slug, p.summary, p.cover_media,
+                CASE WHEN p.post_type = 'tweet' THEN p.content ELSE NULL END AS content,
+                p.allow_comments, p.active, p.created_at, p.updated_at,
                 t.display_name, t.page_style AS tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
@@ -125,6 +149,9 @@ try {
         if (mb_strlen($plainText, 'UTF-8') > 200) {
             $post['excerpt'] .= '...';
         }
+
+        // Readable fallback title for untitled tweets (used in admin list / links)
+        $post['display_title'] = postFallbackTitle($post['title'] ?? '', $post['content'] ?? '', (int)$post['id']);
     }
     
     $response = [

@@ -1,4 +1,4 @@
-export default function TwoColumn({ header, tags, main, footer, sidebarPosition = 'left' }) {
+export default function TwoColumn({ header, tags, main, widgets, footer, sidebarPosition = 'left' }) {
   const positionClass = sidebarPosition === 'right' ? 'sidebar-right' : 'sidebar-left'
 
   return (
@@ -6,6 +6,7 @@ export default function TwoColumn({ header, tags, main, footer, sidebarPosition 
       <div className="sidebar">
         {header}
         {tags}
+        {widgets}
       </div>
       <div className="maincon">
         {main}

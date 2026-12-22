@@ -6,9 +6,13 @@ import { useTheme } from '../../contexts/ThemeContext'
 import Header from '../../components/Header'
 import CategoryNav from '../../components/CategoryNav'
 import Footer from '../../components/Footer'
+import Widgets from '../../components/Widgets'
+import TweetMediaStrip from '../../components/TweetMediaStrip'
+import ImageLightbox from '../../components/ImageLightbox'
 import { getLayoutComponent } from '../../layouts'
 import { patternUrl, uploadUrl } from '../../utils/path'
 import { sanitizeHtml } from '../../utils/sanitizeHtml'
+import { extractTweetParts } from '../../utils/tweetContent'
 import { toast } from '../../utils/toast'
 import { Swiper, SwiperSlide } from 'swiper/react'
 import { Autoplay, Pagination, Navigation } from 'swiper/modules'
@@ -38,6 +42,7 @@ export default function PostDetail() {
   })
   const [captchaUrl, setCaptchaUrl] = useState('')
   const [replyingTo, setReplyingTo] = useState(null)
+  const [lightbox, setLightbox] = useState({ images: [], index: -1 })
   const { lang } = useLanguage()
   const { layout } = useTheme()
 
@@ -233,12 +238,14 @@ export default function PostDetail() {
     </section>
   )
   const footer = <Footer />
+  const widgets = <Widgets />
 
   const renderLayout = (mainContent) => (
     <Layout
       header={header}
       tags={tagsSection}
       main={mainContent}
+      widgets={widgets}
       footer={footer}
       sidebarPosition={sidebarPosition}
     />
@@ -261,9 +268,14 @@ export default function PostDetail() {
   }
 
   const isBigPicture = post.post_type === 'big-picture'
+  const isTweet = post.post_type === 'tweet'
+  const isWorks = post.post_type === 'works'
   const coverMedia = Array.isArray(post.cover_media)
     ? post.cover_media.map(item => typeof item === 'string' ? { path: item, caption: '' } : item)
     : []
+
+  const openLightbox = (images, index) => setLightbox({ images, index })
+  const closeLightbox = () => setLightbox({ images: [], index: -1 })
 
   const renderBigPictureCover = () => (
     <div className="main-big-picture-cover">
@@ -300,21 +312,95 @@ export default function PostDetail() {
     </div>
   )
 
-  const renderPostArticle = () => (
-    <article className="article-detail">
-      {!isBigPicture && <h1 className="article-title">{post.title}</h1>}
-      <div className="meta">
-        <small>{lang('postDate')}: {post.created_at}</small>
-        {post.updated_at !== post.created_at && (
-          <small>{lang('updatedAtLabel')}: {post.updated_at}</small>
-        )}
+  const renderWorksGallery = () => {
+    if (coverMedia.length === 0) return null
+    const photoImages = coverMedia
+      .filter(item => !isMp4(item.path))
+      .map(item => ({
+        src: uploadUrl(item.path),
+        alt: item.caption || post.title || '',
+        caption: item.caption || ''
+      }))
+
+    let photoIdx = -1
+    return (
+      <div className="works-gallery">
+        {coverMedia.map((item, idx) => {
+          const mediaUrl = uploadUrl(item.path)
+          if (isMp4(item.path)) {
+            return (
+              <figure key={`${item.path}-${idx}`} className="works-item">
+                <video src={mediaUrl} controls playsInline className="works-media" />
+                {item.caption && <figcaption className="works-caption">{item.caption}</figcaption>}
+              </figure>
+            )
+          }
+          photoIdx += 1
+          const currentPhotoIdx = photoIdx
+          return (
+            <figure key={`${item.path}-${idx}`} className="works-item">
+              <button
+                type="button"
+                className="works-media-btn"
+                onClick={() => openLightbox(photoImages, currentPhotoIdx)}
+              >
+                <img
+                  src={mediaUrl}
+                  alt={item.caption || post.title || ''}
+                  loading="lazy"
+                  decoding="async"
+                  className="works-media"
+                />
+              </button>
+              {item.caption && <figcaption className="works-caption">{item.caption}</figcaption>}
+            </figure>
+          )
+        })}
       </div>
-      <div
-        className="content"
-        dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
-      />
-    </article>
-  )
+    )
+  }
+
+  const renderPostArticle = () => {
+    if (isTweet) {
+      const { textHtml, images } = extractTweetParts(post.content)
+      return (
+        <article className="article-detail article-detail-tweet">
+          <div className="meta">
+            <small>{lang('postDate')}: {post.created_at}</small>
+            {post.updated_at !== post.created_at && (
+              <small>{lang('updatedAtLabel')}: {post.updated_at}</small>
+            )}
+          </div>
+          {textHtml && (
+            <div
+              className="content tweet-body"
+              dangerouslySetInnerHTML={{ __html: textHtml }}
+            />
+          )}
+          <TweetMediaStrip images={images} onImageClick={openLightbox} />
+        </article>
+      )
+    }
+
+    return (
+      <article className={`article-detail ${isWorks ? 'article-detail-works' : ''}`}>
+        {!isBigPicture && <h1 className="article-title">{post.title}</h1>}
+        <div className="meta">
+          <small>{lang('postDate')}: {post.created_at}</small>
+          {post.updated_at !== post.created_at && (
+            <small>{lang('updatedAtLabel')}: {post.updated_at}</small>
+          )}
+        </div>
+        {isWorks && renderWorksGallery()}
+        {post.content && (
+          <div
+            className="content"
+            dangerouslySetInnerHTML={{ __html: sanitizeHtml(post.content) }}
+          />
+        )}
+      </article>
+    )
+  }
 
   const renderCommentsSection = () => {
     if (post.allow_comments !== 1) return null
@@ -444,13 +530,13 @@ export default function PostDetail() {
         {prevPost && (
           <Link to={`/post/${prevPost.slug || prevPost.id}`}>
             <small>{lang('prevPost')}</small>
-            <h6>{prevPost.title}</h6>
+            <h6>{prevPost.display_title || prevPost.title || `#${prevPost.id}`}</h6>
           </Link>
         )}
         {nextPost && (
           <Link to={`/post/${nextPost.slug || nextPost.id}`}>
             <small>{lang('nextPost')}</small>
-            <h6>{nextPost.title}</h6>
+            <h6>{nextPost.display_title || nextPost.title || `#${nextPost.id}`}</h6>
           </Link>
         )}
       </div>
@@ -462,6 +548,12 @@ export default function PostDetail() {
       {renderPostArticle()}
       {renderNavigation()}
       {renderCommentsSection()}
+      <ImageLightbox
+        images={lightbox.images}
+        currentIndex={lightbox.index}
+        onClose={closeLightbox}
+        onChangeIndex={(index) => setLightbox(prev => ({ ...prev, index }))}
+      />
     </>
   )
 

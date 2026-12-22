@@ -1,7 +1,19 @@
 import { useState, useEffect } from 'react'
-import { tagsAPI, stylesAPI } from '../../services/api'
+import { tagsAPI, stylesAPI, optionsAPI, postsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useTheme } from '../../contexts/ThemeContext'
 import { toast } from '../../utils/toast'
+
+function parseJsonArray(raw) {
+  if (Array.isArray(raw)) return raw
+  if (typeof raw !== 'string' || !raw.trim()) return []
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
 
 export default function Tags() {
   const [tags, setTags] = useState([])
@@ -9,11 +21,21 @@ export default function Tags() {
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({ tag: '', display_name: '', page_style: '' })
   const [patterns, setPatterns] = useState([])
+
+  // Custom navigation links (stored in pt_options.nav_links)
+  const [navLinks, setNavLinks] = useState([])
+  const [navForm, setNavForm] = useState({ label: '', url: '', open_new_tab: false })
+  const [savingNav, setSavingNav] = useState(false)
+  const [availablePosts, setAvailablePosts] = useState([])
+
   const { lang } = useLanguage()
+  const { refetchSettings } = useTheme()
 
   useEffect(() => {
     loadTags()
     loadPatterns()
+    loadNavLinks()
+    loadPostsForPicker()
   }, [])
 
   const loadPatterns = async () => {
@@ -39,6 +61,100 @@ export default function Tags() {
     } finally {
       setLoading(false)
     }
+  }
+
+  const loadNavLinks = async () => {
+    try {
+      const res = await optionsAPI.get()
+      if (res.success && res.data) {
+        setNavLinks(parseJsonArray(res.data.nav_links))
+      }
+    } catch (err) {
+      console.error('Failed to load nav links:', err)
+    }
+  }
+
+  const loadPostsForPicker = async () => {
+    try {
+      const res = await postsAPI.getList({ page: 1, perPage: 100 })
+      if (res.success && Array.isArray(res.data?.posts)) {
+        setAvailablePosts(res.data.posts)
+      }
+    } catch (err) {
+      console.error('Failed to load posts for nav picker:', err)
+    }
+  }
+
+  const saveNavLinks = async (nextLinks) => {
+    setSavingNav(true)
+    try {
+      await optionsAPI.update({ nav_links: JSON.stringify(nextLinks) })
+      setNavLinks(nextLinks)
+      if (refetchSettings) {
+        await refetchSettings()
+      }
+      toast(lang('saveSuccess'), 'success')
+    } catch (err) {
+      toast(err.message || lang('error'), 'error')
+    } finally {
+      setSavingNav(false)
+    }
+  }
+
+  const handlePickPost = (e) => {
+    const postId = e.target.value
+    if (!postId) return
+    const found = availablePosts.find(p => String(p.id) === String(postId))
+    if (!found) return
+    const targetUrl = `/post/${found.slug || found.id}`
+    const targetLabel = found.title || found.display_title || `#${found.id}`
+    setNavForm(prev => ({
+      ...prev,
+      label: targetLabel,
+      url: targetUrl,
+      open_new_tab: false
+    }))
+  }
+
+  const handleAddNavLink = async (e) => {
+    e.preventDefault()
+    const label = navForm.label.trim()
+    const url = navForm.url.trim()
+    if (!label || !url) {
+      toast(lang('required'), 'error')
+      return
+    }
+    if (!/^(https?:\/\/|\/|#\/)/i.test(url)) {
+      toast(lang('navLinkUrlInvalid'), 'error')
+      return
+    }
+    const nextLinks = [
+      ...navLinks,
+      {
+        id: `nav-${Date.now()}`,
+        label,
+        url,
+        open_new_tab: Boolean(navForm.open_new_tab)
+      }
+    ]
+    await saveNavLinks(nextLinks)
+    setNavForm({ label: '', url: '', open_new_tab: false })
+  }
+
+  const handleMoveNavLink = async (index, direction) => {
+    const target = index + direction
+    if (target < 0 || target >= navLinks.length) return
+    const next = [...navLinks]
+    const tmp = next[index]
+    next[index] = next[target]
+    next[target] = tmp
+    await saveNavLinks(next)
+  }
+
+  const handleDeleteNavLink = async (index) => {
+    if (!window.confirm(lang('deleteConfirm'))) return
+    const next = navLinks.filter((_, i) => i !== index)
+    await saveNavLinks(next)
   }
 
   const handleAdd = async (e) => {
@@ -94,7 +210,7 @@ export default function Tags() {
         {lang('tagList')}
       </h4>
 
-      {/* Add form */}
+      {/* Add tag form */}
       <div className="card shadow-sm mb-4">
         <div className="card-header bg-white">
           <h5 className="mb-0">
@@ -142,7 +258,7 @@ export default function Tags() {
                   </select>
                 </div>
               )}
-              <div className={`col-md-${patterns.length > 0 ? 3 : 4}`}>
+              <div className={`col-md-${patterns.length > 0 ? 2 : 4}`}>
                 <button type="submit" className="btn btn-primary w-100">
                   <i className="bi bi-plus-lg me-1"></i>
                   {lang('add')}
@@ -166,7 +282,7 @@ export default function Tags() {
           {lang('noTags')}
         </div>
       ) : (
-        <div className="card shadow-sm">
+        <div className="card shadow-sm mb-4">
           <div className="table-responsive">
             <table className="table table-hover mb-0">
               <thead className="table-light">
@@ -203,9 +319,15 @@ export default function Tags() {
                           className="form-control form-control-sm"
                           value={tag.tag}
                           onChange={(e) => handleTagChange(tag.id, 'tag', e.target.value)}
+                          disabled={tag.is_reserved || tag.tag === 'works'}
                         />
                       ) : (
-                        <code>{tag.tag}</code>
+                        <>
+                          <code>{tag.tag}</code>
+                          {(tag.is_reserved || tag.tag === 'works') && (
+                            <span className="badge bg-info text-dark ms-2">{lang('reservedCategory')}</span>
+                          )}
+                        </>
                       )}
                     </td>
                     <td className="align-middle">
@@ -259,6 +381,7 @@ export default function Tags() {
                             className="btn btn-outline-danger"
                             onClick={() => handleDelete(tag.id)}
                             title={lang('delete')}
+                            disabled={tag.is_reserved || tag.tag === 'works'}
                           >
                             <i className="bi bi-trash"></i>
                           </button>
@@ -272,6 +395,138 @@ export default function Tags() {
           </div>
         </div>
       )}
+
+      {/* Navigation Link Menu Management */}
+      <div className="card shadow-sm mt-4">
+        <div className="card-header bg-white">
+          <h5 className="mb-0">
+            <i className="bi bi-link-45deg me-2"></i>
+            {lang('navLinkMenu')}
+          </h5>
+        </div>
+        <div className="card-body">
+          <p className="text-muted small mb-3">{lang('navLinkMenuHelp')}</p>
+
+          <form onSubmit={handleAddNavLink} className="mb-4">
+            <div className="row g-3 align-items-end">
+              {availablePosts.length > 0 && (
+                <div className="col-md-12">
+                  <label className="form-label small text-muted">{lang('navPickPost')}</label>
+                  <select className="form-select form-select-sm" defaultValue="" onChange={handlePickPost}>
+                    <option value="">{lang('navPickPostPlaceholder')}</option>
+                    {availablePosts.map(p => (
+                      <option key={p.id} value={p.id}>
+                        {p.display_title || p.title || `#${p.id}`} (/post/{p.slug || p.id})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              <div className="col-md-3">
+                <label className="form-label">{lang('navLinkLabel')}</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder={lang('navLinkLabelPlaceholder')}
+                  value={navForm.label}
+                  onChange={(e) => setNavForm({ ...navForm, label: e.target.value })}
+                />
+              </div>
+              <div className="col-md-5">
+                <label className="form-label">{lang('navLinkUrl')}</label>
+                <input
+                  type="text"
+                  className="form-control"
+                  placeholder="/post/about"
+                  value={navForm.url}
+                  onChange={(e) => setNavForm({ ...navForm, url: e.target.value })}
+                />
+              </div>
+              <div className="col-md-2">
+                <div className="form-check mb-2">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="navOpenNewTab"
+                    checked={navForm.open_new_tab}
+                    onChange={(e) => setNavForm({ ...navForm, open_new_tab: e.target.checked })}
+                  />
+                  <label className="form-check-label small" htmlFor="navOpenNewTab">
+                    {lang('navOpenNewTab')}
+                  </label>
+                </div>
+              </div>
+              <div className="col-md-2">
+                <button type="submit" className="btn btn-primary w-100" disabled={savingNav}>
+                  <i className="bi bi-plus-lg me-1"></i>
+                  {lang('addNavLink')}
+                </button>
+              </div>
+            </div>
+          </form>
+
+          {navLinks.length === 0 ? (
+            <div className="text-muted small text-center py-3 border rounded bg-light">
+              {lang('noNavLinks')}
+            </div>
+          ) : (
+            <div className="table-responsive">
+              <table className="table table-hover table-sm mb-0">
+                <thead className="table-light">
+                  <tr>
+                    <th>{lang('navLinkLabel')}</th>
+                    <th>{lang('navLinkUrl')}</th>
+                    <th style={{ width: '110px' }} className="text-center">{lang('navOpenNewTab')}</th>
+                    <th style={{ width: '150px' }} className="text-center">{lang('actions')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {navLinks.map((item, idx) => (
+                    <tr key={item.id || `${item.url}-${idx}`}>
+                      <td className="align-middle fw-medium">{item.label}</td>
+                      <td className="align-middle"><code>{item.url}</code></td>
+                      <td className="align-middle text-center">
+                        {item.open_new_tab ? lang('yes') : lang('no')}
+                      </td>
+                      <td className="align-middle text-center">
+                        <div className="btn-group btn-group-sm">
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            disabled={idx === 0 || savingNav}
+                            onClick={() => handleMoveNavLink(idx, -1)}
+                            title={lang('moveUp')}
+                          >
+                            <i className="bi bi-chevron-up"></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline-secondary"
+                            disabled={idx === navLinks.length - 1 || savingNav}
+                            onClick={() => handleMoveNavLink(idx, 1)}
+                            title={lang('moveDown')}
+                          >
+                            <i className="bi bi-chevron-down"></i>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-outline-danger"
+                            disabled={savingNav}
+                            onClick={() => handleDeleteNavLink(idx)}
+                            title={lang('delete')}
+                          >
+                            <i className="bi bi-trash"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

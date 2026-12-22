@@ -7,27 +7,42 @@ import Header from '../../components/Header'
 import CategoryNav from '../../components/CategoryNav'
 import Footer from '../../components/Footer'
 import Pager from '../../components/Pager'
+import Widgets from '../../components/Widgets'
+import TweetMediaStrip from '../../components/TweetMediaStrip'
+import ImageLightbox from '../../components/ImageLightbox'
 import { getLayoutComponent } from '../../layouts'
-import { patternUrl } from '../../utils/path'
+import { patternUrl, uploadUrl } from '../../utils/path'
+import { extractTweetParts } from '../../utils/tweetContent'
+
+function normalizeCoverMedia(list) {
+  if (!Array.isArray(list)) return []
+  return list.map(item => (typeof item === 'string' ? { path: item, caption: '' } : item)).filter(item => item?.path)
+}
+
+function isMp4(path) {
+  return /\.mp4($|\?)/i.test(path || '')
+}
 
 export default function Home() {
   const [posts, setPosts] = useState([])
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
+  const [lightbox, setLightbox] = useState({ images: [], index: -1 })
   const [searchParams, setSearchParams] = useSearchParams()
   const { lang } = useLanguage()
   const { layout } = useTheme()
 
   const page = parseInt(searchParams.get('page') || '1')
   const tag = searchParams.get('tag')
+  const year = searchParams.get('year')
   const layoutTemplate = layout?.home?.template || 'single-column'
   const sidebarPosition = layout?.home?.columns?.sidebar || 'left'
   const Layout = getLayoutComponent(layoutTemplate)
 
   useEffect(() => {
     loadPosts()
-  }, [page, tag])
+  }, [page, tag, year])
 
   // Dynamically load category page pattern CSS
   useEffect(() => {
@@ -50,9 +65,11 @@ export default function Home() {
 
   const loadPosts = async () => {
     setLoading(true)
+    setError(null)
     try {
-      const params = { page, perPage: 10 }
+      const params = { page, perPage: tag === 'works' ? 24 : 10 }
       if (tag) params.tag = tag
+      if (year) params.year = year
 
       const res = await postsAPI.getList(params)
       if (res.success) {
@@ -72,6 +89,84 @@ export default function Home() {
     params.set('page', newPage)
     setSearchParams(params)
     window.scrollTo(0, 0)
+  }
+
+  const openLightbox = (images, index) => {
+    setLightbox({ images, index })
+  }
+
+  const closeLightbox = () => {
+    setLightbox({ images: [], index: -1 })
+  }
+
+  const isWorksView =
+    tag === 'works' ||
+    (Boolean(tag) && posts.length > 0 && posts.every(p => p.post_type === 'works'))
+
+  const renderWorksMasonry = () => (
+    <div className="works-masonry">
+      {posts.map(post => {
+        const media = normalizeCoverMedia(post.cover_media)
+        const cover = media[0]
+        const coverSrc = cover ? uploadUrl(cover.path) : ''
+        return (
+          <article key={post.id} className="work-card">
+            <Link to={`/post/${post.slug || post.id}`} className="work-card-link">
+              <div className="work-card-media">
+                {cover ? (
+                  isMp4(cover.path) ? (
+                    <video src={coverSrc} muted playsInline preload="metadata" />
+                  ) : (
+                    <img src={coverSrc} alt={post.title || ''} loading="lazy" decoding="async" />
+                  )
+                ) : (
+                  <div className="work-card-placeholder" />
+                )}
+                {media.length > 1 && (
+                  <span className="work-card-count">{media.length}</span>
+                )}
+              </div>
+              <div className="work-card-info">
+                {post.title && <h2>{post.title}</h2>}
+                <small>{post.created_at?.split(' ')[0]}</small>
+              </div>
+            </Link>
+          </article>
+        )
+      })}
+    </div>
+  )
+
+  const renderTweetCard = (post) => {
+    const { textHtml, images } = extractTweetParts(post.content)
+    const detailPath = `/post/${post.slug || post.id}`
+
+    return (
+      <article key={post.id} className="post-item-tweet">
+        {textHtml && (
+          <div
+            className="tweet-body"
+            dangerouslySetInnerHTML={{ __html: textHtml }}
+          />
+        )}
+        <TweetMediaStrip images={images} onImageClick={openLightbox} />
+        <div className="article-meta">
+          <span className="tweet-meta-left">
+            <Link to={detailPath} className="tweet-time-link">
+              <small>{post.created_at?.split(' ')[0]}</small>
+            </Link>
+            <Link to={detailPath} className="tweet-detail-link">
+              {lang('viewDetails')}
+            </Link>
+          </span>
+          {post.display_name && (
+            <Link to={`/?tag=${post.tag}`}>
+              {post.display_name}
+            </Link>
+          )}
+        </div>
+      </article>
+    )
   }
 
   const renderPostList = () => {
@@ -99,29 +194,39 @@ export default function Home() {
       )
     }
 
+    if (isWorksView) {
+      return renderWorksMasonry()
+    }
+
     return (
       <div className="post-list">
-        {posts.map(post => (
-          <article key={post.id}>
-            <h2>
-              <Link to={`/post/${post.slug || post.id}`}>
-                {post.title}
-              </Link>
-              {post.post_type === 'big-picture' && (
-                <span className="label-big-picture">big-picture</span>
-              )}
-            </h2>
-            <p className="article-excerpt">{post.excerpt}</p>
-            <div className="article-meta">
-              <small>{post.created_at?.split(' ')[0]}</small>
-              {post.display_name && (
-                <Link to={`/?tag=${post.tag}`}>
-                  {post.display_name}
+        {posts.map(post => {
+          if (post.post_type === 'tweet') {
+            return renderTweetCard(post)
+          }
+
+          return (
+            <article key={post.id}>
+              <h2>
+                <Link to={`/post/${post.slug || post.id}`}>
+                  {post.title}
                 </Link>
-              )}
-            </div>
-          </article>
-        ))}
+                {post.post_type === 'big-picture' && (
+                  <span className="label-big-picture">big-picture</span>
+                )}
+              </h2>
+              <p className="article-excerpt">{post.excerpt}</p>
+              <div className="article-meta">
+                <small>{post.created_at?.split(' ')[0]}</small>
+                {post.display_name && (
+                  <Link to={`/?tag=${post.tag}`}>
+                    {post.display_name}
+                  </Link>
+                )}
+              </div>
+            </article>
+          )
+        })}
       </div>
     )
   }
@@ -142,15 +247,23 @@ export default function Home() {
           onPageChange={handlePageChange}
         />
       </div>
+      <ImageLightbox
+        images={lightbox.images}
+        currentIndex={lightbox.index}
+        onClose={closeLightbox}
+        onChangeIndex={(index) => setLightbox(prev => ({ ...prev, index }))}
+      />
     </>
   )
   const footer = <Footer />
+  const widgets = <Widgets />
 
   return (
     <Layout
       header={header}
       tags={tagsSection}
       main={mainContent}
+      widgets={widgets}
       footer={footer}
       sidebarPosition={sidebarPosition}
     />

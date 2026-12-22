@@ -8,6 +8,7 @@ require_once __DIR__ . '/../cors.php';
 require_once __DIR__ . '/../config.php';
 require_once __DIR__ . '/../response.php';
 require_once __DIR__ . '/../auth.php';
+require_once __DIR__ . '/../post_types.php';
 
 // Only accept GET requests
 if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
@@ -23,6 +24,7 @@ if (empty($identifier)) {
 
 try {
     $pdo = getDB();
+    ensurePostTypeSchema($pdo);
 
     // Determine if it's a numeric ID or slug
     $isNumericId = is_numeric($identifier);
@@ -70,17 +72,33 @@ try {
         return $path;
     }, $coverMedia);
 
-    // Get previous post (most recent post with smaller ID that is published)
-    $prevSql = "SELECT id, title, slug FROM pt_posts WHERE id < ? AND active = 1 ORDER BY id DESC LIMIT 1";
+    // Scope prev/next navigation: works navigate within works,
+    // regular/big-picture/tweet posts navigate within the main article stream.
+    $navTypeCondition = ($post['post_type'] === 'works')
+        ? "post_type = 'works'"
+        : "post_type != 'works'";
+
+    $prevSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id < ? AND active = 1 AND {$navTypeCondition} ORDER BY id DESC LIMIT 1";
     $prevStmt = $pdo->prepare($prevSql);
     $prevStmt->execute([$post['id']]);
-    $post['prev_post'] = $prevStmt->fetch();
+    $prevPost = $prevStmt->fetch();
+    if ($prevPost) {
+        $prevPost['display_title'] = postFallbackTitle($prevPost['title'] ?? '', $prevPost['content'] ?? '', (int)$prevPost['id']);
+        unset($prevPost['content']);
+    }
+    $post['prev_post'] = $prevPost ?: null;
 
-    // Get next post (most recent post with larger ID that is published)
-    $nextSql = "SELECT id, title, slug FROM pt_posts WHERE id > ? AND active = 1 ORDER BY id ASC LIMIT 1";
+    $nextSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id > ? AND active = 1 AND {$navTypeCondition} ORDER BY id ASC LIMIT 1";
     $nextStmt = $pdo->prepare($nextSql);
     $nextStmt->execute([$post['id']]);
-    $post['next_post'] = $nextStmt->fetch();
+    $nextPost = $nextStmt->fetch();
+    if ($nextPost) {
+        $nextPost['display_title'] = postFallbackTitle($nextPost['title'] ?? '', $nextPost['content'] ?? '', (int)$nextPost['id']);
+        unset($nextPost['content']);
+    }
+    $post['next_post'] = $nextPost ?: null;
+
+    $post['display_title'] = postFallbackTitle($post['title'] ?? '', $post['content'] ?? '', (int)$post['id']);
 
     success($post);
 

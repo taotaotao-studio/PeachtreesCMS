@@ -11,6 +11,7 @@ export default function PostList() {
   const [posts, setPosts] = useState([])
   const [tags, setTags] = useState([])
   const [filterTag, setFilterTag] = useState('')
+  const [filterPostType, setFilterPostType] = useState('')
   const [filterStatus, setFilterStatus] = useState('')
   const [onlyMine, setOnlyMine] = useState(false)
   const [searchInput, setSearchInput] = useState('')
@@ -39,7 +40,7 @@ export default function PostList() {
 
   useEffect(() => {
     loadPosts()
-  }, [page, filterTag, filterStatus, onlyMine, appliedSearch])
+  }, [page, filterTag, filterPostType, filterStatus, onlyMine, appliedSearch])
 
   const loadTags = async () => {
     try {
@@ -58,6 +59,9 @@ export default function PostList() {
       const params = { page, perPage: 15, showInactive: true }
       if (filterTag) {
         params.tag = filterTag
+      }
+      if (filterPostType) {
+        params.post_type = filterPostType
       }
       if (filterStatus) {
         params.status = filterStatus
@@ -178,6 +182,21 @@ export default function PostList() {
             {tags.map(tag => (
               <option key={tag.id} value={tag.tag}>{tag.display_name}</option>
             ))}
+          </select>
+          <select
+            className="form-select form-select-sm"
+            style={{ width: 'auto' }}
+            value={filterPostType}
+            onChange={e => {
+              setFilterPostType(e.target.value)
+              setPagination(prev => ({ ...prev, page: 1 }))
+            }}
+          >
+            <option value="">{lang('allPostTypes')}</option>
+            <option value="normal">{lang('postTypeNormal')}</option>
+            <option value="big-picture">{lang('postTypeBigPicture')}</option>
+            <option value="tweet">{lang('postTypeTweet')}</option>
+            <option value="works">{lang('postTypeWorks')}</option>
           </select>
         </div>
 
@@ -310,10 +329,16 @@ export default function PostList() {
                       <td className="align-middle">{post.id}</td>
                       <td className="align-middle">
                         <a href={publicUrl(`/#/post/${post.slug || post.id}`)} target="_blank" rel="noopener noreferrer" className="text-decoration-none">
-                          {post.title}
+                          {post.display_title || post.title || `#${post.id}`}
                         </a>
                         {post.post_type === 'big-picture' && (
                           <span className="badge bg-dark ms-2">big-picture</span>
+                        )}
+                        {post.post_type === 'tweet' && (
+                          <span className="badge bg-info text-dark ms-2">tweet</span>
+                        )}
+                        {post.post_type === 'works' && (
+                          <span className="badge bg-success ms-2">works</span>
                         )}
                         {post.slug && (
                           <span className="badge bg-light text-secondary ms-2">

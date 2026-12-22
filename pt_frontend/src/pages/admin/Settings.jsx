@@ -6,6 +6,17 @@ import TiptapSimpleEditor from '../../components/TiptapSimpleEditor'
 import SystemUpdateCard from '../../components/SystemUpdateCard'
 import { toast } from '../../utils/toast'
 
+function parseJsonArray(raw) {
+    if (Array.isArray(raw)) return raw
+    if (typeof raw !== 'string' || !raw.trim()) return []
+    try {
+        const parsed = JSON.parse(raw)
+        return Array.isArray(parsed) ? parsed : []
+    } catch {
+        return []
+    }
+}
+
 export default function Settings() {
     const { lang } = useLanguage()
     const { refetchSettings } = useTheme()
@@ -16,8 +27,15 @@ export default function Settings() {
         footer_text: '',
         default_lang: 'zh-CN',
         show_logo: false,
-        show_rss: true
+        show_rss: true,
+        show_archives: true,
+        show_friend_links: true
     })
+
+    // Friend links widget items (stored in pt_options.friend_links)
+    const [friendLinks, setFriendLinks] = useState([])
+    const [linkForm, setLinkForm] = useState({ name: '', url: '', description: '' })
+    const [savingLinks, setSavingLinks] = useState(false)
 
     useEffect(() => {
         loadSettings()
@@ -33,8 +51,11 @@ export default function Settings() {
                     footer_text: res.data.footer_text || '',
                     default_lang: res.data.default_lang || 'zh-CN',
                     show_logo: res.data.show_logo === '1' || res.data.show_logo === true,
-                    show_rss: res.data.show_rss !== '0' && res.data.show_rss !== false
+                    show_rss: res.data.show_rss !== '0' && res.data.show_rss !== false,
+                    show_archives: res.data.show_archives !== '0' && res.data.show_archives !== false,
+                    show_friend_links: res.data.show_friend_links !== '0' && res.data.show_friend_links !== false
                 })
+                setFriendLinks(parseJsonArray(res.data.friend_links))
             }
         } catch (err) {
             toast(lang('loadSettingsFailed') + ': ' + err.message, 'error')
@@ -50,7 +71,9 @@ export default function Settings() {
             const dataToSave = {
                 ...settings,
                 show_logo: settings.show_logo ? '1' : '0',
-                show_rss: settings.show_rss ? '1' : '0'
+                show_rss: settings.show_rss ? '1' : '0',
+                show_archives: settings.show_archives ? '1' : '0',
+                show_friend_links: settings.show_friend_links ? '1' : '0'
             }
             await optionsAPI.update(dataToSave)
             if (refetchSettings) {
@@ -62,6 +85,64 @@ export default function Settings() {
         } finally {
             setSaving(false)
         }
+    }
+
+    const saveFriendLinks = async (nextLinks) => {
+        setSavingLinks(true)
+        try {
+            await optionsAPI.update({ friend_links: JSON.stringify(nextLinks) })
+            setFriendLinks(nextLinks)
+            if (refetchSettings) {
+                await refetchSettings()
+            }
+            toast(lang('saveSuccess'), 'success')
+        } catch (err) {
+            toast(lang('error') + ': ' + err.message, 'error')
+        } finally {
+            setSavingLinks(false)
+        }
+    }
+
+    const handleAddFriendLink = async (e) => {
+        e.preventDefault()
+        const name = linkForm.name.trim()
+        const url = linkForm.url.trim()
+        const description = linkForm.description.trim()
+        if (!name || !url) {
+            toast(lang('required'), 'error')
+            return
+        }
+        if (!/^https?:\/\//i.test(url)) {
+            toast(lang('friendLinkUrlInvalid'), 'error')
+            return
+        }
+        const nextLinks = [
+            ...friendLinks,
+            {
+                id: `fl-${Date.now()}`,
+                name,
+                url,
+                description
+            }
+        ]
+        await saveFriendLinks(nextLinks)
+        setLinkForm({ name: '', url: '', description: '' })
+    }
+
+    const handleMoveFriendLink = async (index, direction) => {
+        const target = index + direction
+        if (target < 0 || target >= friendLinks.length) return
+        const next = [...friendLinks]
+        const tmp = next[index]
+        next[index] = next[target]
+        next[target] = tmp
+        await saveFriendLinks(next)
+    }
+
+    const handleDeleteFriendLink = async (index) => {
+        if (!window.confirm(lang('deleteConfirm'))) return
+        const next = friendLinks.filter((_, i) => i !== index)
+        await saveFriendLinks(next)
     }
 
     if (loading) {
@@ -170,6 +251,76 @@ export default function Settings() {
                         </div>
 
                         <div className="mb-4">
+                            <label className="form-label fw-bold">{lang('showArchivesWidget')}</label>
+                            <div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_archives"
+                                        id="show_archives_yes"
+                                        value="1"
+                                        checked={settings.show_archives === true}
+                                        onChange={() => setSettings({ ...settings, show_archives: true })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_archives_yes">
+                                        {lang('yes')}
+                                    </label>
+                                </div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_archives"
+                                        id="show_archives_no"
+                                        value="0"
+                                        checked={settings.show_archives === false}
+                                        onChange={() => setSettings({ ...settings, show_archives: false })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_archives_no">
+                                        {lang('no')}
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="form-text">{lang('showArchivesWidgetHelp')}</div>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="form-label fw-bold">{lang('showFriendLinksWidget')}</label>
+                            <div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_friend_links"
+                                        id="show_friend_links_yes"
+                                        value="1"
+                                        checked={settings.show_friend_links === true}
+                                        onChange={() => setSettings({ ...settings, show_friend_links: true })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_friend_links_yes">
+                                        {lang('yes')}
+                                    </label>
+                                </div>
+                                <div className="form-check form-check-inline">
+                                    <input
+                                        className="form-check-input"
+                                        type="radio"
+                                        name="show_friend_links"
+                                        id="show_friend_links_no"
+                                        value="0"
+                                        checked={settings.show_friend_links === false}
+                                        onChange={() => setSettings({ ...settings, show_friend_links: false })}
+                                    />
+                                    <label className="form-check-label" htmlFor="show_friend_links_no">
+                                        {lang('no')}
+                                    </label>
+                                </div>
+                            </div>
+                            <div className="form-text">{lang('showFriendLinksWidgetHelp')}</div>
+                        </div>
+
+                        <div className="mb-4">
                             <label className="form-label fw-bold">{lang('defaultLanguage')}</label>
                             <select
                                 className="form-select"
@@ -216,6 +367,119 @@ export default function Settings() {
                             </button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            {/* Friend Links Manager */}
+            <div className="card shadow-sm mt-4">
+                <div className="card-header bg-white">
+                    <h5 className="mb-0">
+                        <i className="bi bi-people me-2"></i>
+                        {lang('widgetFriendLinks')}
+                    </h5>
+                </div>
+                <div className="card-body">
+                    <form onSubmit={handleAddFriendLink} className="mb-4">
+                        <div className="row g-3 align-items-end">
+                            <div className="col-md-3">
+                                <label className="form-label">{lang('friendLinkName')}</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder={lang('friendLinkName')}
+                                    value={linkForm.name}
+                                    onChange={(e) => setLinkForm({ ...linkForm, name: e.target.value })}
+                                />
+                            </div>
+                            <div className="col-md-4">
+                                <label className="form-label">{lang('friendLinkUrl')}</label>
+                                <input
+                                    type="url"
+                                    className="form-control"
+                                    placeholder="https://example.com"
+                                    value={linkForm.url}
+                                    onChange={(e) => setLinkForm({ ...linkForm, url: e.target.value })}
+                                />
+                            </div>
+                            <div className="col-md-3">
+                                <label className="form-label">{lang('friendLinkDesc')}</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    placeholder={lang('friendLinkDescPlaceholder')}
+                                    value={linkForm.description}
+                                    onChange={(e) => setLinkForm({ ...linkForm, description: e.target.value })}
+                                />
+                            </div>
+                            <div className="col-md-2">
+                                <button type="submit" className="btn btn-primary w-100" disabled={savingLinks}>
+                                    <i className="bi bi-plus-lg me-1"></i>
+                                    {lang('add')}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+
+                    {friendLinks.length === 0 ? (
+                        <div className="text-muted small text-center py-3 border rounded bg-light">
+                            {lang('noFriendLinks')}
+                        </div>
+                    ) : (
+                        <div className="table-responsive">
+                            <table className="table table-hover table-sm mb-0">
+                                <thead className="table-light">
+                                    <tr>
+                                        <th>{lang('friendLinkName')}</th>
+                                        <th>{lang('friendLinkUrl')}</th>
+                                        <th>{lang('friendLinkDesc')}</th>
+                                        <th style={{ width: '150px' }} className="text-center">{lang('actions')}</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {friendLinks.map((item, idx) => (
+                                        <tr key={item.id || `${item.url}-${idx}`}>
+                                            <td className="align-middle fw-medium">{item.name}</td>
+                                            <td className="align-middle">
+                                                <a href={item.url} target="_blank" rel="noopener noreferrer">{item.url}</a>
+                                            </td>
+                                            <td className="align-middle text-muted small">{item.description || '-'}</td>
+                                            <td className="align-middle text-center">
+                                                <div className="btn-group btn-group-sm">
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-outline-secondary"
+                                                        disabled={idx === 0 || savingLinks}
+                                                        onClick={() => handleMoveFriendLink(idx, -1)}
+                                                        title={lang('moveUp')}
+                                                    >
+                                                        <i className="bi bi-chevron-up"></i>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-outline-secondary"
+                                                        disabled={idx === friendLinks.length - 1 || savingLinks}
+                                                        onClick={() => handleMoveFriendLink(idx, 1)}
+                                                        title={lang('moveDown')}
+                                                    >
+                                                        <i className="bi bi-chevron-down"></i>
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn btn-outline-danger"
+                                                        disabled={savingLinks}
+                                                        onClick={() => handleDeleteFriendLink(idx)}
+                                                        title={lang('delete')}
+                                                    >
+                                                        <i className="bi bi-trash"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    )}
                 </div>
             </div>
 
