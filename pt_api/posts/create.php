@@ -47,10 +47,6 @@ if (!in_array($postType, PT_POST_TYPES, true)) {
     error('Invalid post type');
 }
 
-if ($postType === 'works') {
-    $tag = PT_WORKS_TAG;
-}
-
 if ($postType === 'tweet') {
     $title = '';
     if (!hasPostContent($content)) {
@@ -80,9 +76,7 @@ if (!empty($slug)) {
     }
 }
 
-if (empty($tag)) {
-    error('Please select a category');
-}
+$tagValue = $tag !== '' ? $tag : null;
 
 if (!in_array($allowComments, [0, 1])) {
     error('Invalid comment switch value');
@@ -97,12 +91,22 @@ if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia)
         ? 'Work post requires at least one media file'
         : 'Big-picture post requires at least one cover media file');
 }
-    
-    // Check if tag exists
-    $tagStmt = $pdo->prepare("SELECT tag FROM pt_tags WHERE tag = ?");
-    $tagStmt->execute([$tag]);
-    if (!$tagStmt->fetch()) {
-        error('Selected category does not exist');
+
+    // Check if tag exists and matches post type display_mode (optional — NULL means uncategorized)
+    if ($tagValue !== null) {
+        $tagStmt = $pdo->prepare("SELECT tag, display_mode FROM pt_tags WHERE tag = ?");
+        $tagStmt->execute([$tagValue]);
+        $tagRow = $tagStmt->fetch();
+        if (!$tagRow) {
+            error('Selected category does not exist');
+        }
+        $tagDisplayMode = $tagRow['display_mode'] ?? 'list';
+        if ($postType === 'works' && $tagDisplayMode !== 'works') {
+            error('Works post must belong to a works category');
+        }
+        if ($postType !== 'works' && $tagDisplayMode === 'works') {
+            error('This category only accepts works posts');
+        }
     }
     
     // Insert post — default active=1, created_at uses NOW() or custom value
@@ -112,7 +116,7 @@ if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia)
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
         $authorId,
-        $tag,
+        $tagValue,
         $postType,
         $pageStyle !== '' ? $pageStyle : null,
         $title,
@@ -129,8 +133,10 @@ if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia)
     $postId = $pdo->lastInsertId();
     
     // Update tag count
-    $updateCountStmt = $pdo->prepare("UPDATE pt_tags SET post_count = (SELECT COUNT(*) FROM pt_posts WHERE tag = ?) WHERE tag = ?");
-    $updateCountStmt->execute([$tag, $tag]);
+    if ($tagValue !== null) {
+        $updateCountStmt = $pdo->prepare("UPDATE pt_tags SET post_count = (SELECT COUNT(*) FROM pt_posts WHERE tag = ?) WHERE tag = ?");
+        $updateCountStmt->execute([$tagValue, $tagValue]);
+    }
     
     success([
         'id' => $postId

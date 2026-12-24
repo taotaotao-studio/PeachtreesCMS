@@ -346,5 +346,12 @@
     "friendLinkDesc": "Descripción (opcional)",
     "friendLinkDescPlaceholder": "Breve descripción",
     "friendLinkUrlInvalid": "La URL debe empezar por http:// o https://",
-    "noFriendLinks": "No hay enlaces amigos aún"
+    "noFriendLinks": "No hay enlaces amigos aún",
+    "tagDisplayMode": "Modo de vista",
+    "tagModeList": "Lista de artículos",
+    "tagModeWorks": "Cascada de obras",
+    "tagModeLockedHasPosts": "Vacíe esta categoría antes de cambiar su modo de vista",
+    "noWorksCategoryHint": "Cree primero una categoría con modo «Cascada de obras» en Categorías",
+    "worksCategoryHint": "Solo se muestran categorías en modo «Cascada de obras»",
+    "uncategorized": "Sin categoría"
 }

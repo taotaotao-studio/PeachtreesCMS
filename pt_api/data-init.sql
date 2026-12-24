@@ -23,16 +23,18 @@ CREATE TABLE IF NOT EXISTS `pt_tags` (
   `tag` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `display_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL,
   `page_style` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `display_mode` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'list' COMMENT '展示模式: list/works',
+  `sort_order` int NOT NULL DEFAULT '0' COMMENT '菜单排序权重（越小越靠前）',
   `post_count` int DEFAULT '0',
   PRIMARY KEY (`id`),
   UNIQUE KEY `tag` (`tag`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-INSERT INTO `pt_tags` (`id`, `tag`, `display_name`, `page_style`, `post_count`) VALUES
-	(1, 'news', '新闻', NULL, 1),
-	(2, 'tech', '技术', NULL, 1),
-	(3, 'life', '生活', NULL, 0),
-	(4, 'works', '作品', NULL, 0);
+INSERT INTO `pt_tags` (`id`, `tag`, `display_name`, `page_style`, `display_mode`, `sort_order`, `post_count`) VALUES
+	(1, 'news', '新闻', NULL, 'list', 1, 1),
+	(2, 'tech', '技术', NULL, 'list', 2, 1),
+	(3, 'life', '生活', NULL, 'list', 3, 0),
+	(4, 'works', '作品', NULL, 'works', 4, 0);
 
 -- Table: pt_users
 CREATE TABLE IF NOT EXISTS `pt_users` (

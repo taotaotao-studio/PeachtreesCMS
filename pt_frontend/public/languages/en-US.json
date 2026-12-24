@@ -335,5 +335,12 @@
     "friendLinkDesc": "Description (optional)",
     "friendLinkDescPlaceholder": "Short note",
     "friendLinkUrlInvalid": "Friend link URL must start with http:// or https://",
-    "noFriendLinks": "No friend links yet"
+    "noFriendLinks": "No friend links yet",
+    "tagDisplayMode": "Display Mode",
+    "tagModeList": "Article List",
+    "tagModeWorks": "Works Masonry",
+    "tagModeLockedHasPosts": "Empty this category before changing its display mode",
+    "noWorksCategoryHint": "Please create a category with \"Works Masonry\" display mode in Categories first",
+    "worksCategoryHint": "Only \"Works Masonry\" categories are listed here; works appear in that category's gallery",
+    "uncategorized": "Uncategorized"
 }

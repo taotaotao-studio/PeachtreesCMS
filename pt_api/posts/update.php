@@ -111,12 +111,27 @@ try {
         $postType = $oldPost['post_type'];
     }
 
-    if ($postType === 'works') {
-        $tag = PT_WORKS_TAG;
+    if (!array_key_exists('tag', $input)) {
+        $tagValue = ($oldPost['tag'] !== null && $oldPost['tag'] !== '') ? $oldPost['tag'] : null;
+    } else {
+        $tagValue = $tag !== '' ? $tag : null;
     }
 
-    if (empty($tag)) {
-        error('Please select a category');
+    // Check if tag exists and matches post type display_mode (optional — NULL means uncategorized)
+    if ($tagValue !== null) {
+        $tagStmt = $pdo->prepare("SELECT tag, display_mode FROM pt_tags WHERE tag = ?");
+        $tagStmt->execute([$tagValue]);
+        $tagRow = $tagStmt->fetch();
+        if (!$tagRow) {
+            error('Selected category does not exist');
+        }
+        $tagDisplayMode = $tagRow['display_mode'] ?? 'list';
+        if ($postType === 'works' && $tagDisplayMode !== 'works') {
+            error('Works post must belong to a works category');
+        }
+        if ($postType !== 'works' && $tagDisplayMode === 'works') {
+            error('This category only accepts works posts');
+        }
     }
 
     if ($postType === 'tweet') {
@@ -167,7 +182,7 @@ try {
     $sql = "UPDATE pt_posts SET tag = ?, post_type = ?, page_style = ?, title = ?, slug = ?, summary = ?, cover_media = ?, content = ?, allow_comments = ?, active = ?, created_at = ?, updated_at = NOW() WHERE id = ?";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
-        $tag,
+        $tagValue,
         $postType,
         $pageStyle !== null ? $pageStyle : null,
         $title,
@@ -182,12 +197,14 @@ try {
     ]);
 
     // Update old and new tag counts
-    if ($oldTag != $tag) {
+    if ($oldTag !== null && $oldTag !== '' && $oldTag !== $tagValue) {
         $updateOldTag = $pdo->prepare("UPDATE pt_tags SET post_count = (SELECT COUNT(*) FROM pt_posts WHERE tag = ?) WHERE tag = ?");
         $updateOldTag->execute([$oldTag, $oldTag]);
     }
-    $updateNewTag = $pdo->prepare("UPDATE pt_tags SET post_count = (SELECT COUNT(*) FROM pt_posts WHERE tag = ?) WHERE tag = ?");
-    $updateNewTag->execute([$tag, $tag]);
+    if ($tagValue !== null) {
+        $updateNewTag = $pdo->prepare("UPDATE pt_tags SET post_count = (SELECT COUNT(*) FROM pt_posts WHERE tag = ?) WHERE tag = ?");
+        $updateNewTag->execute([$tagValue, $tagValue]);
+    }
 
     success([
         'id' => $id

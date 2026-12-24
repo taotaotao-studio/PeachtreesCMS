@@ -346,5 +346,12 @@
     "friendLinkDesc": "Description (optionnel)",
     "friendLinkDescPlaceholder": "Courte note",
     "friendLinkUrlInvalid": "L’URL doit commencer par http:// ou https://",
-    "noFriendLinks": "Aucun lien ami pour le moment"
+    "noFriendLinks": "Aucun lien ami pour le moment",
+    "tagDisplayMode": "Mode d’affichage",
+    "tagModeList": "Liste d’articles",
+    "tagModeWorks": "Mosaïque d’œuvres",
+    "tagModeLockedHasPosts": "Videz cette catégorie avant de modifier son mode d’affichage",
+    "noWorksCategoryHint": "Veuillez d’abord créer une catégorie en mode « Mosaïque d’œuvres » dans Catégories",
+    "worksCategoryHint": "Seules les catégories en mode « Mosaïque d’œuvres » sont affichées ici",
+    "uncategorized": "Sans catégorie"
 }

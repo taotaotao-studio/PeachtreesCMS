@@ -346,5 +346,12 @@
     "friendLinkDesc": "설명 (선택)",
     "friendLinkDescPlaceholder": "간단한 소개",
     "friendLinkUrlInvalid": "URL은 http:// 또는 https://로 시작해야 합니다",
-    "noFriendLinks": "등록된 추천 링크가 없습니다"
+    "noFriendLinks": "등록된 추천 링크가 없습니다",
+    "tagDisplayMode": "표시 모드",
+    "tagModeList": "게시글 목록",
+    "tagModeWorks": "작품 워터폴",
+    "tagModeLockedHasPosts": "게시글이 있는 카테고리는 표시 모드를 변경할 수 없습니다",
+    "noWorksCategoryHint": "먼저 '카테고리 관리'에서 표시 모드가 '작품 워터폴'인 카테고리를 만들어 주세요",
+    "worksCategoryHint": "'작품 워터폴' 모드 카테고리만 표시되며, 발행 후 해당 작품집 페이지에 표시됩니다",
+    "uncategorized": "미분류"
 }

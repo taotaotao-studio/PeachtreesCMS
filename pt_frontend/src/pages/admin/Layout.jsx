@@ -1,16 +1,22 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useTheme } from '../../contexts/ThemeContext'
 import { pluginsAPI } from '../../services/api'
 import { useEffect, useMemo, useState } from 'react'
 import { publicUrl } from '../../utils/path'
+import AdminBrandMark from '../../components/AdminBrandMark'
 
 export default function AdminLayout() {
   const { user, installPhpExists, logout } = useAuth()
   const { lang, language, setLanguage } = useLanguage()
+  const { siteOptions } = useTheme()
   const [plugins, setPlugins] = useState([])
 
   const isAdmin = user?.role === 1
+  const siteTitle = siteOptions?.site_title?.trim() || 'PeachtreesCMS'
+  const displayName = user?.nickname || user?.username || 'U'
+  const avatarInitial = displayName.trim().charAt(0).toUpperCase()
 
   const langNames = {
     'zh-CN': lang('chineseSimplified'),
@@ -54,211 +60,188 @@ export default function AdminLayout() {
     })
   }, [plugins, language, isAdmin])
 
+  const navClass = ({ isActive }) => `admin-nav-link ${isActive ? 'active' : ''}`
+
   return (
     <>
       {isAdmin && installPhpExists && (
-        <div className="alert alert-warning mb-0 rounded-0 text-center">
+        <div className="admin-sec-banner text-center">
           <i className="bi bi-exclamation-triangle-fill me-2"></i>
           {lang('secBannerInstall')}
         </div>
       )}
-      <div className="d-flex min-vh-100">
-      {/* Sidebar */}
-      <nav className="d-flex flex-column flex-shrink-0 p-3 text-bg-dark" style={{ width: '220px' }}>
-        <h5 className="text-center mb-3">
-          <i className="bi bi-gear-fill me-2 text-primary"></i>
-          {lang('admin')}
-        </h5>
-        <select
-          className="form-select form-select-sm bg-dark text-white border-secondary mb-3"
-          value={language}
-          onChange={(e) => setLanguage(e.target.value)}
-          title="Language"
-        >
-          {Object.entries(langNames).map(([code, name]) => (
-            <option key={code} value={code}>{name}</option>
-          ))}
-        </select>
-        <hr />
-        <ul className="nav nav-pills flex-column mb-auto">
-          {/* Post List - Accessible to all (Admins and Authors) */}
-          <li className="nav-item">
-            <NavLink
-              to="/admin/posts"
-              end
-              className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-            >
-              <i className="bi bi-file-text me-2"></i>
-              {lang('postList')}
-            </NavLink>
-          </li>
-          
-          {/* Add Post - Accessible to all (Admins and Authors) */}
-          <li className="nav-item">
-            <NavLink
-              to="/admin/posts/new"
-              className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-            >
-              <i className="bi bi-plus-circle me-2"></i>
-              {lang('addPost')}
-            </NavLink>
-          </li>
-
-          {/* Profile / User edit - Accessible to all (Self Profile, Admin can see list too) */}
-          <li className="nav-item">
-            <NavLink
-              to="/admin/users"
-              className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-            >
-              <i className="bi bi-person-badge me-2"></i>
-              {isAdmin ? lang('users') : lang('editProfile')}
-            </NavLink>
-          </li>
-
-          {/* =======================================================
-              ADMIN-ONLY SIDEBAR OPTIONS
-             ======================================================= */}
-          {isAdmin && (
-            <>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/media"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-folder2-open me-2"></i>
-                  {lang('mediaManagement')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/tags"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-tags me-2"></i>
-                  {lang('tags')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/comments"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-chat-dots me-2"></i>
-                  {lang('comments')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/comment-whitelist"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-shield-check me-2"></i>
-                  {lang('commentWhitelist')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/themes"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-palette me-2"></i>
-                  {lang('themeManagement')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/patterns"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-brush me-2"></i>
-                  {lang('patternManagement')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/settings"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-gear me-2"></i>
-                  {lang('settings')}
-                </NavLink>
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/data"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-arrow-left-right me-2"></i>
-                  {lang('dataManagement')}
-                </NavLink>
-              </li>
-            </>
-          )}
-
-          {/* Admin Plugins List */}
-          {isAdmin && (pluginItems.length > 0 || plugins.length > 0) && (
-            <>
-              <li className="nav-item mt-2 text-uppercase small text-muted px-3">
-                {lang('plugins')}
-              </li>
-              <li className="nav-item">
-                <NavLink
-                  to="/admin/plugins"
-                  className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                >
-                  <i className="bi bi-sliders me-2"></i>
-                  {lang('pluginManagement')}
-                </NavLink>
-              </li>
-              {pluginItems.map((plugin) => (
-                <li className="nav-item" key={plugin.slug}>
-                  <NavLink
-                    to={plugin.path}
-                    className={({ isActive }) => `nav-link text-white ${isActive ? 'active' : ''}`}
-                  >
-                    <i className="bi bi-plug me-2"></i>
-                    {plugin.label}
-                  </NavLink>
-                </li>
-              ))}
-            </>
-          )}
-        </ul>
-      </nav>
-
-      {/* Main content */}
-      <div className="flex-grow-1 d-flex flex-column">
-        {/* Top bar */}
-        <nav className="navbar navbar-expand navbar-light bg-light border-bottom px-3">
-          <div className="ms-auto d-flex align-items-center gap-3">
-            <span className="navbar-text text-muted">
-              <i className="bi bi-person me-1"></i>
-              {lang('home')}, <strong>{user.nickname || user.username}</strong>
-              <span className="badge bg-secondary ms-2 align-middle">
-                {isAdmin ? 'Admin' : 'Author'}
-              </span>
-            </span>
-            <button className="btn btn-outline-secondary btn-sm" onClick={logout}>
-              <i className="bi bi-box-arrow-right me-1"></i>
-              {lang('logout')}
-            </button>
-            <a
-              href={publicUrl("/")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="btn btn-outline-primary btn-sm"
-            >
-              <i className="bi bi-house me-1"></i>
-              {lang('home')}
-            </a>
+      <div className="admin-shell d-flex min-vh-100">
+        {/* Sidebar */}
+        <aside className="admin-sidebar d-flex flex-column flex-shrink-0">
+          <div className="admin-sidebar-brand">
+            <div className="admin-sidebar-mark">
+              <AdminBrandMark size={20} />
+            </div>
+            <div className="admin-sidebar-brand-text">
+              <div className="admin-sidebar-title" title={siteTitle}>{siteTitle}</div>
+              <div className="admin-sidebar-subtitle">{lang('admin')}</div>
+            </div>
           </div>
-        </nav>
 
-        {/* Page content */}
-        <main className="flex-grow-1 p-4 bg-light">
-          <Outlet />
-        </main>
-      </div>
+          <nav className="admin-sidebar-nav flex-grow-1">
+            <ul className="nav flex-column">
+              {/* Post List - Accessible to all (Admins and Authors) */}
+              <li className="nav-item">
+                <NavLink to="/admin/posts" end className={navClass}>
+                  <i className="bi bi-file-text"></i>
+                  <span>{lang('postList')}</span>
+                </NavLink>
+              </li>
+
+              {/* Add Post - Accessible to all (Admins and Authors) */}
+              <li className="nav-item">
+                <NavLink to="/admin/posts/new" className={navClass}>
+                  <i className="bi bi-plus-circle"></i>
+                  <span>{lang('addPost')}</span>
+                </NavLink>
+              </li>
+
+              {/* Profile / User edit - Accessible to all (Self Profile, Admin can see list too) */}
+              <li className="nav-item">
+                <NavLink to="/admin/users" className={navClass}>
+                  <i className="bi bi-person-badge"></i>
+                  <span>{isAdmin ? lang('users') : lang('editProfile')}</span>
+                </NavLink>
+              </li>
+
+              {/* ADMIN-ONLY SIDEBAR OPTIONS */}
+              {isAdmin && (
+                <>
+                  <li className="admin-sidebar-divider"></li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/media" className={navClass}>
+                      <i className="bi bi-folder2-open"></i>
+                      <span>{lang('mediaManagement')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/tags" className={navClass}>
+                      <i className="bi bi-tags"></i>
+                      <span>{lang('tags')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/comments" className={navClass}>
+                      <i className="bi bi-chat-dots"></i>
+                      <span>{lang('comments')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/comment-whitelist" className={navClass}>
+                      <i className="bi bi-shield-check"></i>
+                      <span>{lang('commentWhitelist')}</span>
+                    </NavLink>
+                  </li>
+
+                  <li className="admin-sidebar-divider"></li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/themes" className={navClass}>
+                      <i className="bi bi-palette"></i>
+                      <span>{lang('themeManagement')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/patterns" className={navClass}>
+                      <i className="bi bi-brush"></i>
+                      <span>{lang('patternManagement')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/settings" className={navClass}>
+                      <i className="bi bi-gear"></i>
+                      <span>{lang('settings')}</span>
+                    </NavLink>
+                  </li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/data" className={navClass}>
+                      <i className="bi bi-arrow-left-right"></i>
+                      <span>{lang('dataManagement')}</span>
+                    </NavLink>
+                  </li>
+                </>
+              )}
+
+              {/* Admin Plugins List */}
+              {isAdmin && (pluginItems.length > 0 || plugins.length > 0) && (
+                <>
+                  <li className="admin-sidebar-section">{lang('plugins')}</li>
+                  <li className="nav-item">
+                    <NavLink to="/admin/plugins" className={navClass}>
+                      <i className="bi bi-sliders"></i>
+                      <span>{lang('pluginManagement')}</span>
+                    </NavLink>
+                  </li>
+                  {pluginItems.map((plugin) => (
+                    <li className="nav-item" key={plugin.slug}>
+                      <NavLink to={plugin.path} className={navClass}>
+                        <i className="bi bi-plug"></i>
+                        <span>{plugin.label}</span>
+                      </NavLink>
+                    </li>
+                  ))}
+                </>
+              )}
+            </ul>
+          </nav>
+
+          {/* Sidebar footer: language selector */}
+          <div className="admin-sidebar-footer">
+            <div className="admin-lang-wrap">
+              <i className="bi bi-globe2 admin-lang-icon" aria-hidden="true"></i>
+              <select
+                className="admin-lang-select"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value)}
+                title="Language"
+              >
+                {Object.entries(langNames).map(([code, name]) => (
+                  <option key={code} value={code}>{name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </aside>
+
+        {/* Main content */}
+        <div className="admin-workspace flex-grow-1 d-flex flex-column min-w-0">
+          {/* Top bar */}
+          <header className="admin-topbar">
+            <div className="admin-topbar-actions">
+              <div className="admin-user-pill">
+                <span className="admin-user-avatar" aria-hidden="true">{avatarInitial}</span>
+                <span className="admin-user-name">{displayName}</span>
+                <span className="admin-user-role">{isAdmin ? 'Admin' : 'Author'}</span>
+              </div>
+              <a
+                href={publicUrl('/')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="admin-topbar-btn"
+              >
+                <i className="bi bi-box-arrow-up-right"></i>
+                <span>{lang('home')}</span>
+              </a>
+              <button
+                type="button"
+                className="admin-topbar-btn admin-topbar-logout"
+                onClick={logout}
+              >
+                <i className="bi bi-box-arrow-right"></i>
+                <span>{lang('logout')}</span>
+              </button>
+            </div>
+          </header>
+
+          {/* Page content */}
+          <main className="admin-main flex-grow-1 p-4">
+            <Outlet />
+          </main>
+        </div>
       </div>
     </>
   )

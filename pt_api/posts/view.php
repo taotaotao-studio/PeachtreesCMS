@@ -32,7 +32,7 @@ try {
     // Get current post - use OR condition to match both id and slug
     if ($isNumericId) {
         $sql = "SELECT p.id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
-                t.display_name, t.page_style as tag_page_style
+                t.display_name, t.display_mode as tag_display_mode, t.page_style as tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
                 WHERE p.id = ?";
@@ -40,7 +40,7 @@ try {
         $stmt->execute([intval($identifier)]);
     } else {
         $sql = "SELECT p.id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
-                t.display_name, t.page_style as tag_page_style
+                t.display_name, t.display_mode as tag_display_mode, t.page_style as tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
                 WHERE p.slug = ?";
@@ -72,15 +72,24 @@ try {
         return $path;
     }, $coverMedia);
 
-    // Scope prev/next navigation: works navigate within works,
+    // Scope prev/next navigation: works navigate within the same works category,
     // regular/big-picture/tweet posts navigate within the main article stream.
-    $navTypeCondition = ($post['post_type'] === 'works')
-        ? "post_type = 'works'"
-        : "post_type != 'works'";
+    if ($post['post_type'] === 'works') {
+        if ($post['tag'] !== null && $post['tag'] !== '') {
+            $navCondition = "post_type = 'works' AND tag = ?";
+            $navParams = [$post['id'], $post['tag']];
+        } else {
+            $navCondition = "post_type = 'works' AND (tag IS NULL OR tag = '')";
+            $navParams = [$post['id']];
+        }
+    } else {
+        $navCondition = "post_type != 'works'";
+        $navParams = [$post['id']];
+    }
 
-    $prevSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id < ? AND active = 1 AND {$navTypeCondition} ORDER BY id DESC LIMIT 1";
+    $prevSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id < ? AND active = 1 AND {$navCondition} ORDER BY id DESC LIMIT 1";
     $prevStmt = $pdo->prepare($prevSql);
-    $prevStmt->execute([$post['id']]);
+    $prevStmt->execute($navParams);
     $prevPost = $prevStmt->fetch();
     if ($prevPost) {
         $prevPost['display_title'] = postFallbackTitle($prevPost['title'] ?? '', $prevPost['content'] ?? '', (int)$prevPost['id']);
@@ -88,9 +97,9 @@ try {
     }
     $post['prev_post'] = $prevPost ?: null;
 
-    $nextSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id > ? AND active = 1 AND {$navTypeCondition} ORDER BY id ASC LIMIT 1";
+    $nextSql = "SELECT id, title, slug, post_type, LEFT(content, 200) AS content FROM pt_posts WHERE id > ? AND active = 1 AND {$navCondition} ORDER BY id ASC LIMIT 1";
     $nextStmt = $pdo->prepare($nextSql);
-    $nextStmt->execute([$post['id']]);
+    $nextStmt->execute($navParams);
     $nextPost = $nextStmt->fetch();
     if ($nextPost) {
         $nextPost['display_title'] = postFallbackTitle($nextPost['title'] ?? '', $nextPost['content'] ?? '', (int)$nextPost['id']);

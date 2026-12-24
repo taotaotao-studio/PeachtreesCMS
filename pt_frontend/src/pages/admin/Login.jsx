@@ -2,19 +2,26 @@ import { useState } from 'react'
 import { useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useTheme } from '../../contexts/ThemeContext'
+import { publicUrl } from '../../utils/path'
+import AdminBrandMark from '../../components/AdminBrandMark'
 
 export default function Login() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const { lang } = useLanguage()
+  const { siteOptions } = useTheme()
 
   if (user) {
     return <Navigate to="/admin/posts" replace />
   }
+
+  const siteTitle = siteOptions?.site_title?.trim() || 'PeachtreesCMS'
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -32,81 +39,99 @@ export default function Login() {
   }
 
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center bg-light">
-      <div className="container">
-        <div className="row justify-content-center">
-          <div className="col-md-5">
-            <div className="card shadow-lg border-0">
-              <div className="card-header bg-primary text-white text-center py-4">
-                <h3 className="mb-0">
-                  <i className="bi bi-shield-lock me-2"></i>
-                  {lang('loginTitle')}
-                </h3>
-              </div>
-              <div className="card-body p-4">
-                {error && (
-                  <div className="alert alert-danger d-flex align-items-center" role="alert">
-                    <i className="bi bi-exclamation-triangle-fill me-2"></i>
-                    {error}
-                  </div>
-                )}
+    <div className="admin-login-page">
+      <div className="admin-login-shell">
+        <div className="admin-login-card">
+          <div className="admin-login-header">
+            <div className="admin-login-mark">
+              <AdminBrandMark size={24} />
+            </div>
+            <h1 className="admin-login-title">{siteTitle}</h1>
+            <p className="admin-login-subtitle">{lang('admin')}</p>
+          </div>
 
-                <form onSubmit={handleSubmit}>
-                  <div className="mb-3">
-                    <label className="form-label">
-                      <i className="bi bi-person me-1"></i>
-                      {lang('username')}
-                    </label>
-                    <input
-                      type="text"
-                      className="form-control form-control-lg"
-                      placeholder={lang('username')}
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      required
-                      autoFocus
-                    />
-                  </div>
+          {error && (
+            <div className="admin-login-error" role="alert">
+              <i className="bi bi-exclamation-circle"></i>
+              <span>{error}</span>
+            </div>
+          )}
 
-                  <div className="mb-4">
-                    <label className="form-label">
-                      <i className="bi bi-lock me-1"></i>
-                      {lang('password')}
-                    </label>
-                    <input
-                      type="password"
-                      className="form-control form-control-lg"
-                      placeholder={lang('password')}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      required
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-lg w-100"
-                    disabled={loading}
-                  >
-                    {loading ? (
-                      <>
-                        <span className="spinner-border spinner-border-sm me-2" role="status"></span>
-                        {lang('loading')}
-                      </>
-                    ) : (
-                      <>
-                        <i className="bi bi-box-arrow-in-right me-2"></i>
-                        {lang('loginButton')}
-                      </>
-                    )}
-                  </button>
-                </form>
-              </div>
-              <div className="card-footer text-center text-muted py-3">
-                <small>© {new Date().getFullYear()} PeachtreesCMS</small>
+          <form onSubmit={handleSubmit} className="admin-login-form">
+            <div className="admin-login-field">
+              <label className="admin-login-label" htmlFor="login-username">
+                {lang('username')}
+              </label>
+              <div className="admin-login-input-wrap">
+                <i className="bi bi-person admin-login-input-icon" aria-hidden="true"></i>
+                <input
+                  id="login-username"
+                  type="text"
+                  className="admin-login-input"
+                  placeholder={lang('username')}
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                  autoFocus
+                />
               </div>
             </div>
-          </div>
+
+            <div className="admin-login-field">
+              <label className="admin-login-label" htmlFor="login-password">
+                {lang('password')}
+              </label>
+              <div className="admin-login-input-wrap">
+                <i className="bi bi-lock admin-login-input-icon" aria-hidden="true"></i>
+                <input
+                  id="login-password"
+                  type={showPassword ? 'text' : 'password'}
+                  className="admin-login-input admin-login-input-password"
+                  placeholder={lang('password')}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+                <button
+                  type="button"
+                  className="admin-login-eye"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  tabIndex={-1}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <i className={`bi ${showPassword ? 'bi-eye-slash' : 'bi-eye'}`}></i>
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="admin-login-submit"
+              disabled={loading}
+            >
+              {loading ? (
+                <>
+                  <span className="spinner-border spinner-border-sm" role="status"></span>
+                  <span>{lang('loading')}</span>
+                </>
+              ) : (
+                <>
+                  <span>{lang('loginButton')}</span>
+                  <i className="bi bi-arrow-right admin-login-submit-arrow" aria-hidden="true"></i>
+                </>
+              )}
+            </button>
+          </form>
+        </div>
+
+        <div className="admin-login-footer">
+          <a href={publicUrl('/')} className="admin-login-back">
+            <i className="bi bi-arrow-left me-1"></i>
+            {lang('home')}
+          </a>
+          <span className="admin-login-copy">© {new Date().getFullYear()} PeachtreesCMS</span>
         </div>
       </div>
     </div>

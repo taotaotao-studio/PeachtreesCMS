@@ -1,32 +1,33 @@
 <?php
 /**
- * PeachtreesCMS API - Post Type & Reserved Category Helpers
+ * PeachtreesCMS API - Post Type & Tag Display Mode Helpers
  *
  * Supported post types:
- *   - normal       : standard blog article
- *   - big-picture  : full-screen hero cover article
- *   - tweet        : untitled short note shown inline in feed with horizontal image strip
- *   - works        : gallery work collected under reserved tag 'works' (作品), shown in masonry view
+ *   - normal       : standard blog article (belongs to display_mode='list' category)
+ *   - big-picture  : full-screen hero cover article (belongs to display_mode='list' category)
+ *   - tweet        : untitled short note shown inline in feed (belongs to display_mode='list' category)
+ *   - works        : gallery work item (belongs to any display_mode='works' category, shown in masonry view)
+ *
+ * Supported tag display modes:
+ *   - list         : regular article list category
+ *   - works        : portfolio / works masonry category (can create as many as needed: photography, design, games, ...)
  */
-
-if (!defined('PT_WORKS_TAG')) {
-    define('PT_WORKS_TAG', 'works');
-}
-
-if (!defined('PT_WORKS_DEFAULT_NAME')) {
-    define('PT_WORKS_DEFAULT_NAME', '作品');
-}
 
 if (!defined('PT_POST_TYPES')) {
     define('PT_POST_TYPES', ['normal', 'big-picture', 'tweet', 'works']);
 }
 
+if (!defined('PT_TAG_DISPLAY_MODES')) {
+    define('PT_TAG_DISPLAY_MODES', ['list', 'works']);
+}
+
 if (!function_exists('ensurePostTypeSchema')) {
     /**
-     * Idempotently migrate legacy installs:
+     * Idempotently migrate legacy installs to schema v3:
      *   1. Widen pt_posts.post_type from ENUM('normal','big-picture') to VARCHAR(32)
-     *   2. Ensure reserved category ('works', '作品') exists in pt_tags
-     * Runs once and records schema_post_types_v2 = '1' in pt_options to avoid per-request DDL.
+     *   2. Add pt_tags.display_mode ('list' | 'works') and mark legacy 'works' tag as 'works'
+     *   3. Add pt_tags.sort_order and seed sequential order for existing tags
+     * Records schema_post_types_v3 = '1' in pt_options to avoid per-request DDL.
      */
     function ensurePostTypeSchema(PDO $pdo): void {
         static $checked = false;
@@ -36,13 +37,13 @@ if (!function_exists('ensurePostTypeSchema')) {
         $checked = true;
 
         try {
-            $optStmt = $pdo->prepare("SELECT option_value FROM pt_options WHERE option_key = 'schema_post_types_v2' LIMIT 1");
+            $optStmt = $pdo->prepare("SELECT option_value FROM pt_options WHERE option_key = 'schema_post_types_v3' LIMIT 1");
             $optStmt->execute();
             if ($optStmt->fetchColumn() === '1') {
                 return;
             }
 
-            // 1. Widen post_type column if still using legacy ENUM
+            // 1. Widen pt_posts.post_type if still legacy ENUM
             $colStmt = $pdo->query("SHOW COLUMNS FROM pt_posts LIKE 'post_type'");
             $col = $colStmt ? $colStmt->fetch(PDO::FETCH_ASSOC) : null;
             if ($col && isset($col['Type']) && stripos((string)$col['Type'], 'enum(') === 0) {
@@ -53,17 +54,36 @@ if (!function_exists('ensurePostTypeSchema')) {
                 );
             }
 
-            // 2. Ensure reserved 'works' category exists
-            $tagStmt = $pdo->prepare("SELECT id FROM pt_tags WHERE tag = ? LIMIT 1");
-            $tagStmt->execute([PT_WORKS_TAG]);
-            if (!$tagStmt->fetch()) {
-                $insTag = $pdo->prepare("INSERT INTO pt_tags (tag, display_name, page_style, post_count) VALUES (?, ?, NULL, 0)");
-                $insTag->execute([PT_WORKS_TAG, PT_WORKS_DEFAULT_NAME]);
+            // 2. Add pt_tags.display_mode if missing
+            $modeColStmt = $pdo->query("SHOW COLUMNS FROM pt_tags LIKE 'display_mode'");
+            if (!$modeColStmt || !$modeColStmt->fetch(PDO::FETCH_ASSOC)) {
+                $pdo->exec(
+                    "ALTER TABLE pt_tags ADD COLUMN `display_mode` varchar(32) " .
+                    "CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'list' " .
+                    "COMMENT '展示模式: list/works' AFTER `page_style`"
+                );
             }
 
-            // 3. Mark migration completed
+            // Mark legacy 'works' category (if present) or any category already holding works posts
+            $pdo->exec("UPDATE pt_tags SET display_mode = 'works' WHERE tag = 'works'");
+            $pdo->exec(
+                "UPDATE pt_tags t SET t.display_mode = 'works' " .
+                "WHERE EXISTS (SELECT 1 FROM pt_posts p WHERE p.tag = t.tag AND p.post_type = 'works')"
+            );
+
+            // 3. Add pt_tags.sort_order if missing
+            $sortColStmt = $pdo->query("SHOW COLUMNS FROM pt_tags LIKE 'sort_order'");
+            if (!$sortColStmt || !$sortColStmt->fetch(PDO::FETCH_ASSOC)) {
+                $pdo->exec(
+                    "ALTER TABLE pt_tags ADD COLUMN `sort_order` int NOT NULL DEFAULT '0' " .
+                    "COMMENT '菜单排序权重（越小越靠前）' AFTER `display_mode`"
+                );
+                $pdo->exec("UPDATE pt_tags SET sort_order = id WHERE sort_order = 0");
+            }
+
+            // 4. Mark migration completed
             $markStmt = $pdo->prepare(
-                "INSERT INTO pt_options (option_key, option_value) VALUES ('schema_post_types_v2', '1') " .
+                "INSERT INTO pt_options (option_key, option_value) VALUES ('schema_post_types_v3', '1') " .
                 "ON DUPLICATE KEY UPDATE option_value = '1'"
             );
             $markStmt->execute();

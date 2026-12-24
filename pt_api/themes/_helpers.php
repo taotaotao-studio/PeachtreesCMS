@@ -1,11 +1,7 @@
 <?php
 
 function themesBaseDir(): string {
-    $dir = defined('THEME_DIR') ? THEME_DIR : (__DIR__ . '/../content/themes');
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0755, true);
-    }
-    return $dir;
+    return defined('THEME_DIR') ? THEME_DIR : (__DIR__ . '/../content/themes');
 }
 
 function isValidThemeSlug(string $slug): bool {
@@ -18,7 +14,7 @@ function themePublicCssUrl(string $slug, string $entryCss): string {
 
 function scanThemePackages(PDO $pdo): void {
     $baseDir = themesBaseDir();
-    $themeDirs = glob($baseDir . '/*', GLOB_ONLYDIR);
+    $themeDirs = is_dir($baseDir) ? glob($baseDir . '/*', GLOB_ONLYDIR) : [];
     if ($themeDirs === false) {
         $themeDirs = [];
     }

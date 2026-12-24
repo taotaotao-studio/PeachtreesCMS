@@ -346,5 +346,12 @@
     "friendLinkDesc": "Beschreibung (optional)",
     "friendLinkDescPlaceholder": "Kurzbeschreibung",
     "friendLinkUrlInvalid": "URL muss mit http:// oder https:// beginnen",
-    "noFriendLinks": "Noch keine Links vorhanden"
+    "noFriendLinks": "Noch keine Links vorhanden",
+    "tagDisplayMode": "Anzeigemodus",
+    "tagModeList": "Beitragsliste",
+    "tagModeWorks": "Werke-Masonry",
+    "tagModeLockedHasPosts": "Leeren Sie diese Kategorie, bevor Sie den Anzeigemodus ändern",
+    "noWorksCategoryHint": "Bitte erstellen Sie zuerst eine Kategorie mit dem Anzeigemodus \"Werke-Masonry\"",
+    "worksCategoryHint": "Hier werden nur Kategorien im Modus \"Werke-Masonry\" angezeigt",
+    "uncategorized": "Nicht kategorisiert"
 }

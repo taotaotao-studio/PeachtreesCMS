@@ -94,18 +94,6 @@ export default function PostEdit({ forcedPostType = null }) {
       const res = await tagsAPI.getList()
       if (res.success) {
         setTags(res.data)
-        if (!isEdit && res.data.length > 0) {
-          const defaultNormalTag = (res.data.find(t => t.tag !== 'works') || res.data[0]).tag
-          setForm(prev => {
-            const wasClean = baselineRef.current === null || JSON.stringify(prev) === baselineRef.current
-            const nextTag = prev.post_type === 'works' ? 'works' : defaultNormalTag
-            const next = { ...prev, tag: nextTag }
-            if (wasClean) {
-              baselineRef.current = JSON.stringify(next)
-            }
-            return next
-          })
-        }
       }
     } catch (err) {
       console.error('Failed to load tags:', err)
@@ -127,7 +115,7 @@ export default function PostEdit({ forcedPostType = null }) {
           post_type: data.post_type || 'normal',
           title: data.title,
           slug: data.slug || '',
-          tag: data.tag,
+          tag: data.tag || '',
           summary: data.summary || '',
           cover_media: coverMedia,
           page_style: data.page_style || '',
@@ -151,12 +139,14 @@ export default function PostEdit({ forcedPostType = null }) {
     const { name, value } = e.target
     if (name === 'post_type') {
       setForm(prev => {
+        const wantWorks = value === 'works'
         let nextTag = prev.tag
-        if (value === 'works') {
-          nextTag = 'works'
-        } else if (prev.tag === 'works') {
-          const fallback = tags.find(t => t.tag !== 'works')
-          if (fallback) nextTag = fallback.tag
+        if (prev.tag) {
+          const currentTagObj = tags.find(t => t.tag === prev.tag)
+          const currentMatches = currentTagObj && ((currentTagObj.display_mode === 'works') === wantWorks)
+          if (!currentMatches) {
+            nextTag = ''
+          }
         }
         return { ...prev, post_type: value, tag: nextTag }
       })
@@ -189,7 +179,7 @@ export default function PostEdit({ forcedPostType = null }) {
     const payload = {
       ...form,
       title: form.post_type === 'tweet' ? '' : form.title,
-      tag: form.post_type === 'works' ? 'works' : form.tag
+      tag: form.tag || ''
     }
 
     setLoading(true)
@@ -323,8 +313,8 @@ export default function PostEdit({ forcedPostType = null }) {
   const isWorks = form.post_type === 'works'
   const needsCoverMedia = isBigPicture || isWorks
   const selectableTags = isWorks
-    ? tags.filter(t => t.tag === 'works')
-    : tags.filter(t => t.tag !== 'works' || form.tag === 'works')
+    ? tags.filter(t => t.display_mode === 'works')
+    : tags.filter(t => t.display_mode !== 'works')
 
   return (
     <div>
@@ -600,15 +590,20 @@ export default function PostEdit({ forcedPostType = null }) {
                 <select
                   name="tag"
                   className="form-select"
-                  value={isWorks ? 'works' : form.tag}
+                  value={form.tag}
                   onChange={handleChange}
-                  disabled={isWorks}
-                  required
                 >
+                  <option value="">{lang('uncategorized')}</option>
                   {selectableTags.map(t => <option key={t.id} value={t.tag}>{t.display_name}</option>)}
                 </select>
-                {isWorks && (
-                  <div className="form-text">{lang('worksCategoryLocked')}</div>
+                {isWorks && selectableTags.length === 0 && (
+                  <div className="form-text">
+                    {lang('noWorksCategoryHint')}{' '}
+                    <Link to="/admin/tags">{lang('tagList')}</Link>
+                  </div>
+                )}
+                {isWorks && selectableTags.length > 0 && (
+                  <div className="form-text">{lang('worksCategoryHint')}</div>
                 )}
               </div>
 

@@ -179,6 +179,7 @@ export default function PostList() {
             }}
           >
             <option value="">{lang('allCategories')}</option>
+            <option value="__uncategorized__">{lang('uncategorized')}</option>
             {tags.map(tag => (
               <option key={tag.id} value={tag.tag}>{tag.display_name}</option>
             ))}
@@ -347,7 +348,11 @@ export default function PostList() {
                         )}
                       </td>
                       <td className="align-middle">
-                        <span className="badge bg-secondary">{post.display_name}</span>
+                        {post.display_name ? (
+                          <span className="badge bg-secondary">{post.display_name}</span>
+                        ) : (
+                          <span className="badge bg-light text-secondary border">{lang('uncategorized')}</span>
+                        )}
                       </td>
                       <td className="align-middle text-muted">
                         <small>{post.created_at || ''}</small>

@@ -346,5 +346,12 @@
     "friendLinkDesc": "説明（任意）",
     "friendLinkDescPlaceholder": "短い紹介文",
     "friendLinkUrlInvalid": "URL は http:// または https:// で始まる必要があります",
-    "noFriendLinks": "リンクはまだありません"
+    "noFriendLinks": "リンクはまだありません",
+    "tagDisplayMode": "表示モード",
+    "tagModeList": "記事リスト",
+    "tagModeWorks": "作品ウォーターフォール",
+    "tagModeLockedHasPosts": "投稿があるカテゴリは表示モードを変更できません",
+    "noWorksCategoryHint": "先に「カテゴリ管理」で表示モードが「作品ウォーターフォール」のカテゴリを作成してください",
+    "worksCategoryHint": "「作品ウォーターフォール」モードのカテゴリのみ表示されます",
+    "uncategorized": "未分類"
 }

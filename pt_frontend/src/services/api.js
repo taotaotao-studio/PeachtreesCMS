@@ -83,6 +83,8 @@ export const tagsAPI = {
     api.post('/tags/create.php', data),
   update: (data) =>
     api.put('/tags/update.php', data),
+  reorder: (ids) =>
+    api.post('/tags/reorder.php', { ids }),
   delete: (id) =>
     api.delete('/tags/delete.php', { data: { id } })
 }

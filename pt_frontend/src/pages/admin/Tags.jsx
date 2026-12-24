@@ -19,7 +19,8 @@ export default function Tags() {
   const [tags, setTags] = useState([])
   const [loading, setLoading] = useState(true)
   const [editingId, setEditingId] = useState(null)
-  const [form, setForm] = useState({ tag: '', display_name: '', page_style: '' })
+  const [reordering, setReordering] = useState(false)
+  const [form, setForm] = useState({ tag: '', display_name: '', display_mode: 'list', page_style: '' })
   const [patterns, setPatterns] = useState([])
 
   // Custom navigation links (stored in pt_options.nav_links)
@@ -166,7 +167,7 @@ export default function Tags() {
 
     try {
       await tagsAPI.create(form)
-      setForm({ tag: '', display_name: '', page_style: '' })
+      setForm({ tag: '', display_name: '', display_mode: 'list', page_style: '' })
       loadTags()
     } catch (err) {
       toast(err.message, 'error')
@@ -178,11 +179,36 @@ export default function Tags() {
     if (!tag) return
 
     try {
-      await tagsAPI.update({ id, tag: tag.tag, display_name: tag.display_name, page_style: tag.page_style })
+      await tagsAPI.update({
+        id,
+        tag: tag.tag,
+        display_name: tag.display_name,
+        display_mode: tag.display_mode || 'list',
+        page_style: tag.page_style
+      })
       setEditingId(null)
       loadTags()
     } catch (err) {
       toast(err.message, 'error')
+    }
+  }
+
+  const handleMoveTag = async (index, direction) => {
+    const target = index + direction
+    if (target < 0 || target >= tags.length || reordering) return
+    const next = [...tags]
+    const tmp = next[index]
+    next[index] = next[target]
+    next[target] = tmp
+    setTags(next)
+    setReordering(true)
+    try {
+      await tagsAPI.reorder(next.map(t => t.id))
+    } catch (err) {
+      toast(err.message || lang('error'), 'error')
+      loadTags()
+    } finally {
+      setReordering(false)
     }
   }
 
@@ -221,7 +247,7 @@ export default function Tags() {
         <div className="card-body">
           <form onSubmit={handleAdd}>
             <div className="row g-3 align-items-end">
-              <div className="col-md-4">
+              <div className="col-md-3">
                 <label className="form-label">{lang('tagName')}</label>
                 <input
                   type="text"
@@ -231,7 +257,7 @@ export default function Tags() {
                   onChange={(e) => setForm({ ...form, display_name: e.target.value })}
                 />
               </div>
-              <div className="col-md-3">
+              <div className="col-md-2">
                 <label className="form-label">{lang('tagSlug')}</label>
                 <input
                   type="text"
@@ -241,8 +267,19 @@ export default function Tags() {
                   onChange={(e) => setForm({ ...form, tag: e.target.value })}
                 />
               </div>
+              <div className="col-md-3">
+                <label className="form-label">{lang('tagDisplayMode')}</label>
+                <select
+                  className="form-select"
+                  value={form.display_mode}
+                  onChange={(e) => setForm({ ...form, display_mode: e.target.value })}
+                >
+                  <option value="list">{lang('tagModeList')}</option>
+                  <option value="works">{lang('tagModeWorks')}</option>
+                </select>
+              </div>
               {patterns.length > 0 && (
-                <div className="col-md-3">
+                <div className="col-md-2">
                   <label className="form-label">{lang('tagPageStyle')}</label>
                   <select
                     className="form-select"
@@ -287,16 +324,40 @@ export default function Tags() {
             <table className="table table-hover mb-0">
               <thead className="table-light">
                 <tr>
-                  <th style={{ width: '80px' }} className="text-center">{lang('tagCount')}</th>
+                  <th style={{ width: '90px' }} className="text-center">#</th>
+                  <th style={{ width: '70px' }} className="text-center">{lang('tagCount')}</th>
                   <th>{lang('tagName')}</th>
                   <th>{lang('tagSlug')}</th>
+                  <th>{lang('tagDisplayMode')}</th>
                   <th>{lang('tagPageStyle')}</th>
-                  <th style={{ width: '180px' }} className="text-center">{lang('edit')}</th>
+                  <th style={{ width: '140px' }} className="text-center">{lang('edit')}</th>
                 </tr>
               </thead>
               <tbody>
-                {tags.map(tag => (
+                {tags.map((tag, idx) => (
                   <tr key={tag.id}>
+                    <td className="text-center align-middle">
+                      <div className="btn-group btn-group-sm">
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          disabled={idx === 0 || reordering || editingId !== null}
+                          onClick={() => handleMoveTag(idx, -1)}
+                          title={lang('moveUp')}
+                        >
+                          <i className="bi bi-chevron-up"></i>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary"
+                          disabled={idx === tags.length - 1 || reordering || editingId !== null}
+                          onClick={() => handleMoveTag(idx, 1)}
+                          title={lang('moveDown')}
+                        >
+                          <i className="bi bi-chevron-down"></i>
+                        </button>
+                      </div>
+                    </td>
                     <td className="text-center align-middle">
                       <span className="badge bg-primary rounded-pill">{tag.post_count}</span>
                     </td>
@@ -319,15 +380,27 @@ export default function Tags() {
                           className="form-control form-control-sm"
                           value={tag.tag}
                           onChange={(e) => handleTagChange(tag.id, 'tag', e.target.value)}
-                          disabled={tag.is_reserved || tag.tag === 'works'}
                         />
                       ) : (
-                        <>
-                          <code>{tag.tag}</code>
-                          {(tag.is_reserved || tag.tag === 'works') && (
-                            <span className="badge bg-info text-dark ms-2">{lang('reservedCategory')}</span>
-                          )}
-                        </>
+                        <code>{tag.tag}</code>
+                      )}
+                    </td>
+                    <td className="align-middle">
+                      {editingId === tag.id ? (
+                        <select
+                          className="form-select form-select-sm"
+                          value={tag.display_mode || 'list'}
+                          disabled={Number(tag.post_count) > 0}
+                          title={Number(tag.post_count) > 0 ? lang('tagModeLockedHasPosts') : ''}
+                          onChange={(e) => handleTagChange(tag.id, 'display_mode', e.target.value)}
+                        >
+                          <option value="list">{lang('tagModeList')}</option>
+                          <option value="works">{lang('tagModeWorks')}</option>
+                        </select>
+                      ) : tag.display_mode === 'works' ? (
+                        <span className="badge bg-success">{lang('tagModeWorks')}</span>
+                      ) : (
+                        <span className="badge bg-secondary-subtle text-secondary">{lang('tagModeList')}</span>
                       )}
                     </td>
                     <td className="align-middle">
@@ -362,7 +435,7 @@ export default function Tags() {
                           </button>
                           <button 
                             className="btn btn-outline-secondary"
-                            onClick={() => setEditingId(null)}
+                            onClick={() => { setEditingId(null); loadTags() }}
                             title={lang('cancel')}
                           >
                             <i className="bi bi-x-lg"></i>
@@ -381,7 +454,6 @@ export default function Tags() {
                             className="btn btn-outline-danger"
                             onClick={() => handleDelete(tag.id)}
                             title={lang('delete')}
-                            disabled={tag.is_reserved || tag.tag === 'works'}
                           >
                             <i className="bi bi-trash"></i>
                           </button>

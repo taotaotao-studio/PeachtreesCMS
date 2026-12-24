@@ -25,6 +25,7 @@ function isMp4(path) {
 
 export default function Home() {
   const [posts, setPosts] = useState([])
+  const [tagInfo, setTagInfo] = useState(null)
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1 })
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
@@ -49,10 +50,11 @@ export default function Home() {
     const existing = document.getElementById('tag-pattern-css')
     if (existing) existing.remove()
 
-    if (tag && posts.length > 0 && posts[0].tag_page_style) {
+    const tagPageStyle = tagInfo?.page_style || posts[0]?.tag_page_style
+    if (tag && tagPageStyle) {
       const link = document.createElement('link')
       link.rel = 'stylesheet'
-      link.href = patternUrl(posts[0].tag_page_style, 'style.css')
+      link.href = patternUrl(tagPageStyle, 'style.css')
       link.id = 'tag-pattern-css'
       document.head.appendChild(link)
     }
@@ -61,19 +63,24 @@ export default function Home() {
       const el = document.getElementById('tag-pattern-css')
       if (el) el.remove()
     }
-  }, [tag, posts])
+  }, [tag, tagInfo, posts])
 
   const loadPosts = async () => {
     setLoading(true)
     setError(null)
     try {
-      const params = { page, perPage: tag === 'works' ? 24 : 10 }
-      if (tag) params.tag = tag
+      const params = { page }
+      if (tag) {
+        params.tag = tag
+      } else {
+        params.perPage = 10
+      }
       if (year) params.year = year
 
       const res = await postsAPI.getList(params)
       if (res.success) {
         setPosts(res.data.posts)
+        setTagInfo(res.data.tag_info || null)
         setPagination(res.data.pagination)
       }
     } catch (err) {
@@ -100,7 +107,7 @@ export default function Home() {
   }
 
   const isWorksView =
-    tag === 'works' ||
+    tagInfo?.display_mode === 'works' ||
     (Boolean(tag) && posts.length > 0 && posts.every(p => p.post_type === 'works'))
 
   const renderWorksMasonry = () => (
@@ -151,14 +158,9 @@ export default function Home() {
         )}
         <TweetMediaStrip images={images} onImageClick={openLightbox} />
         <div className="article-meta">
-          <span className="tweet-meta-left">
-            <Link to={detailPath} className="tweet-time-link">
-              <small>{post.created_at?.split(' ')[0]}</small>
-            </Link>
-            <Link to={detailPath} className="tweet-detail-link">
-              {lang('viewDetails')}
-            </Link>
-          </span>
+          <Link to={detailPath} className="tweet-time-link">
+            <small>{post.created_at?.split(' ')[0]}</small>
+          </Link>
           {post.display_name && (
             <Link to={`/?tag=${post.tag}`}>
               {post.display_name}

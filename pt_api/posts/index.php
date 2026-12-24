@@ -17,7 +17,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 
 // Get pagination parameters
 $page = max(1, intval($_GET['page'] ?? 1));
-$perPage = max(1, min(100, intval($_GET['perPage'] ?? 10)));
+$hasExplicitPerPage = isset($_GET['perPage']) && $_GET['perPage'] !== '';
+$perPage = $hasExplicitPerPage ? max(1, min(100, intval($_GET['perPage']))) : 10;
 $tag = $_GET['tag'] ?? null;
 $yearRaw = trim((string)($_GET['year'] ?? ''));
 $year = (preg_match('/^\d{4}$/', $yearRaw) === 1) ? intval($yearRaw) : null;
@@ -35,17 +36,29 @@ require_once __DIR__ . '/../auth.php';
 $requestUser = getCurrentUser();
 $showInactive = isset($_GET['showInactive']) && $_GET['showInactive'] === 'true' && $requestUser !== null;
 $mineOnly = $mineOnly && $requestUser !== null;
-$offset = ($page - 1) * $perPage;
 
 try {
     $pdo = getDB();
     ensurePostTypeSchema($pdo);
 
+    $tagInfo = null;
+    if ($tag && $tag !== '__uncategorized__') {
+        $tagInfoStmt = $pdo->prepare("SELECT tag, display_name, display_mode, page_style FROM pt_tags WHERE tag = ? LIMIT 1");
+        $tagInfoStmt->execute([$tag]);
+        $tagInfo = $tagInfoStmt->fetch() ?: null;
+        if (!$hasExplicitPerPage && ($tagInfo['display_mode'] ?? 'list') === 'works') {
+            $perPage = 24;
+        }
+    }
+    $offset = ($page - 1) * $perPage;
+
     // Build query conditions
     $conditions = [];
     $params = [];
 
-    if ($tag) {
+    if ($tag === '__uncategorized__') {
+        $conditions[] = "(p.tag IS NULL OR p.tag = '')";
+    } elseif ($tag) {
         $conditions[] = "p.tag = ?";
         $params[] = $tag;
     }
@@ -59,9 +72,9 @@ try {
     if ($postTypeFilter !== '' && in_array($postTypeFilter, PT_POST_TYPES, true)) {
         $conditions[] = "p.post_type = ?";
         $params[] = $postTypeFilter;
-    } elseif (!$showInactive && !$tag) {
+    } elseif (!$showInactive && (!$tag || $tag === '__uncategorized__')) {
         // Works are excluded from the main public article feed
-        // and collected under the reserved 'works' (作品) category instead.
+        // and displayed inside their respective works categories instead.
         $conditions[] = "p.post_type != 'works'";
     }
 
@@ -107,7 +120,7 @@ try {
     $listSql = "SELECT p.id, p.user_id, p.tag, p.post_type, p.title, p.slug, p.summary, p.cover_media,
                 CASE WHEN p.post_type = 'tweet' THEN p.content ELSE NULL END AS content,
                 p.allow_comments, p.active, p.created_at, p.updated_at,
-                t.display_name, t.page_style AS tag_page_style
+                t.display_name, t.display_mode AS tag_display_mode, t.page_style AS tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
                 $whereClause
@@ -156,6 +169,7 @@ try {
     
     $response = [
         'posts' => $posts,
+        'tag_info' => $tagInfo,
         'pagination' => [
             'page' => $page,
             'perPage' => $perPage,

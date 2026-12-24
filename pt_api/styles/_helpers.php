@@ -1,11 +1,7 @@
 <?php
 
 function stylesBaseDir(): string {
-    $dir = defined('STYLE_DIR') ? STYLE_DIR : (__DIR__ . '/../content/patterns');
-    if (!is_dir($dir)) {
-        @mkdir($dir, 0755, true);
-    }
-    return $dir;
+    return defined('STYLE_DIR') ? STYLE_DIR : (__DIR__ . '/../content/patterns');
 }
 
 function isValidStyleSlug(string $slug): bool {
@@ -30,6 +26,9 @@ function styleScanCachePath(): string {
  * Returns an array of [dirname => filemtime] for each style dir.
  */
 function styleDirFingerprint(string $baseDir): array {
+    if (!is_dir($baseDir)) {
+        return [];
+    }
     $styleDirs = glob($baseDir . '/*', GLOB_ONLYDIR);
     if ($styleDirs === false) {
         return [];
@@ -75,6 +74,9 @@ function markStyleScanned(string $baseDir): void {
  * Internal worker; prefer scanStylePackages() which includes caching.
  */
 function doScanStylePackages(PDO $pdo, string $baseDir): void {
+    if (!is_dir($baseDir)) {
+        return;
+    }
     $styleDirs = glob($baseDir . '/*', GLOB_ONLYDIR);
     if ($styleDirs === false) {
         $styleDirs = [];

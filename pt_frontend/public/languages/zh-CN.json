@@ -346,5 +346,12 @@
     "friendLinkDesc": "简介（可选）",
     "friendLinkDescPlaceholder": "简短说明",
     "friendLinkUrlInvalid": "友情链接必须以 http:// 或 https:// 开头",
-    "noFriendLinks": "暂无友情链接"
+    "noFriendLinks": "暂无友情链接",
+    "tagDisplayMode": "展示模式",
+    "tagModeList": "文章列表",
+    "tagModeWorks": "作品瀑布流",
+    "tagModeLockedHasPosts": "该分类下已有内容，清空后才能切换展示模式",
+    "noWorksCategoryHint": "请先在「分类管理」中创建一个展示模式为「作品瀑布流」的分类",
+    "worksCategoryHint": "仅显示「作品瀑布流」模式的分类，发布后将以瀑布流展示在该分类页",
+    "uncategorized": "未分类"
 }
