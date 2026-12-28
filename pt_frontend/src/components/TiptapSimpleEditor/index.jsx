@@ -9,6 +9,8 @@ export default function TiptapSimpleEditor({ value, onChange }) {
   const [sourceCode, setSourceCode] = useState(value || '')
   const { lang } = useLanguage()
   const editor = useEditor({
+    // React 18 StrictMode 下避免编辑器被 destroy 后 schema 为 null 导致 getHTML() 报错
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         // Disable unwanted marks
@@ -43,7 +45,7 @@ export default function TiptapSimpleEditor({ value, onChange }) {
   })
 
   useEffect(() => {
-    if (!editor) return
+    if (!editor || editor.isDestroyed) return
     const nextValue = value || ''
     if (editor.getHTML() !== nextValue) {
       editor.commands.setContent(nextValue, false)

@@ -1158,3 +1158,46 @@ textarea.font-monospace,
     padding: 2rem 1.5rem 1.75rem;
   }
 }
+
+/* ==========================================================
+   Drag & Drop Upload Zone (Works / Media Picker)
+   ========================================================== */
+
+.pt-dropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: 10px;
+  background: #f8fafc;
+  padding: 2rem 1.5rem;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+  user-select: none;
+}
+
+.pt-dropzone:hover,
+.pt-dropzone:focus-visible {
+  border-color: #0d6efd;
+  background: #f1f6ff;
+  outline: none;
+}
+
+.pt-dropzone.is-dragging {
+  border-color: #0d6efd;
+  background: #e7f0ff;
+  box-shadow: inset 0 0 0 3px rgba(13, 110, 253, 0.12);
+}
+
+.pt-dropzone-icon {
+  display: block;
+  font-size: 2rem;
+  color: #0d6efd;
+  margin-bottom: 0.5rem;
+}
+
+.pt-dropzone-sm {
+  padding: 1rem 1.25rem;
+}
+
+.pt-dropzone-sm .pt-dropzone-icon {
+  font-size: 1.4rem;
+}

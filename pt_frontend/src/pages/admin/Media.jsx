@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { mediaAPI } from '../../services/api'
+import { mediaAPI, optionsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { uploadUrl } from '../../utils/path'
 import { toast } from '../../utils/toast'
@@ -25,6 +25,14 @@ export default function Media() {
   const [error, setError] = useState(null)
   const [uploading, setUploading] = useState(false)
   const [page, setPage] = useState(1)
+  const [maxImageEdge, setMaxImageEdge] = useState('2560')
+  const [savingSetting, setSavingSetting] = useState(false)
+  const [watermarkType, setWatermarkType] = useState('none')
+  const [watermarkText, setWatermarkText] = useState('')
+  const [watermarkImage, setWatermarkImage] = useState('')
+  const [watermarkPreviewTs, setWatermarkPreviewTs] = useState(0)
+  const [savingWatermark, setSavingWatermark] = useState(false)
+  const [uploadingWatermark, setUploadingWatermark] = useState(false)
 
   const perPage = 50
 
@@ -47,7 +55,97 @@ export default function Media() {
 
   useEffect(() => {
     loadFiles()
+    loadImageSetting()
   }, [])
+
+  const loadImageSetting = async () => {
+    try {
+      const res = await optionsAPI.get()
+      if (res.success && res.data) {
+        if (res.data.max_image_edge) {
+          setMaxImageEdge(String(res.data.max_image_edge))
+        }
+        setWatermarkType(res.data.watermark_type || 'none')
+        setWatermarkText(res.data.watermark_text || '')
+        setWatermarkImage(res.data.watermark_image || '')
+        setWatermarkPreviewTs(Date.now())
+      }
+    } catch (err) {
+      console.error('Failed to load image settings:', err)
+    }
+  }
+
+  const handleSaveImageSetting = async () => {
+    const value = Number(maxImageEdge)
+    if (!Number.isInteger(value) || value < 320 || value > 8192) {
+      toast(lang('maxImageEdgeInvalid'), 'error')
+      return
+    }
+    setSavingSetting(true)
+    try {
+      await optionsAPI.update({ max_image_edge: String(value) })
+      setMaxImageEdge(String(value))
+      toast(lang('saveSuccess'), 'success')
+    } catch (err) {
+      toast(err.message || lang('error'), 'error')
+    } finally {
+      setSavingSetting(false)
+    }
+  }
+
+  const handleSaveWatermark = async () => {
+    if (watermarkType === 'text' && !watermarkText.trim()) {
+      toast(lang('watermarkTextRequired'), 'error')
+      return
+    }
+    if (watermarkType === 'image' && !watermarkImage) {
+      toast(lang('watermarkImageRequired'), 'error')
+      return
+    }
+    setSavingWatermark(true)
+    try {
+      await optionsAPI.update({
+        watermark_type: watermarkType,
+        watermark_text: watermarkText.trim(),
+        watermark_image: watermarkImage,
+      })
+      toast(lang('saveSuccess'), 'success')
+    } catch (err) {
+      toast(err.message || lang('error'), 'error')
+    } finally {
+      setSavingWatermark(false)
+    }
+  }
+
+  const handleWatermarkUpload = async (event) => {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setUploadingWatermark(true)
+    try {
+      const formData = new FormData()
+      formData.append('file', file)
+      const res = await optionsAPI.uploadWatermark(formData)
+      if (res.success) {
+        const path = res.data?.path || 'content/watermark/watermark.png'
+        setWatermarkImage(path)
+        setWatermarkPreviewTs(Date.now())
+        setWatermarkType('image')
+        await optionsAPI.update({
+          watermark_type: 'image',
+          watermark_text: watermarkText.trim(),
+          watermark_image: path,
+        })
+        toast(lang('watermarkUploadSuccess'), 'success')
+      } else {
+        throw new Error(res.message || lang('uploadFailed'))
+      }
+    } catch (err) {
+      toast(err.message || lang('uploadFailed'), 'error')
+    } finally {
+      setUploadingWatermark(false)
+      event.target.value = ''
+    }
+  }
 
   useEffect(() => {
     setPage(1)
@@ -155,6 +253,114 @@ export default function Media() {
         </div>
       </div>
       <div className="text-muted small mb-3">{lang('mediaUploadHint')}</div>
+
+      {/* 上传图片长边最大宽度设置（默认 2560px） */}
+      <div className="card shadow-sm mb-3">
+        <div className="card-body py-3">
+          <div className="d-flex flex-wrap align-items-center gap-3">
+            <label className="form-label fw-semibold mb-0" htmlFor="maxImageEdge">
+              <i className="bi bi-arrows-expand me-1"></i>
+              {lang('maxImageEdge')}
+            </label>
+            <div className="input-group input-group-sm" style={{ width: '160px' }}>
+              <input
+                id="maxImageEdge"
+                type="number"
+                min="320"
+                max="8192"
+                step="1"
+                className="form-control"
+                value={maxImageEdge}
+                onChange={(e) => setMaxImageEdge(e.target.value)}
+              />
+              <span className="input-group-text">px</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={handleSaveImageSetting}
+              disabled={savingSetting}
+            >
+              <i className="bi bi-check-lg me-1"></i>
+              {savingSetting ? lang('saving') : lang('save')}
+            </button>
+            <span className="text-muted small">{lang('maxImageEdgeHelp')}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* 上传图片水印设置（文字或 PNG，旋转 -30°，右下角距边 300px） */}
+      <div className="card shadow-sm mb-3">
+        <div className="card-body py-3">
+          <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+            <label className="form-label fw-semibold mb-0" htmlFor="watermarkType">
+              <i className="bi bi-droplet-half me-1"></i>
+              {lang('watermarkSettings')}
+            </label>
+            <select
+              id="watermarkType"
+              className="form-select form-select-sm"
+              style={{ width: '160px' }}
+              value={watermarkType}
+              onChange={(e) => setWatermarkType(e.target.value)}
+            >
+              <option value="none">{lang('watermarkTypeNone')}</option>
+              <option value="text">{lang('watermarkTypeText')}</option>
+              <option value="image">{lang('watermarkTypeImage')}</option>
+            </select>
+            <span className="text-muted small">{lang('watermarkSettingsHelp')}</span>
+          </div>
+
+          {watermarkType === 'text' && (
+            <div className="d-flex flex-wrap align-items-center gap-2 mb-3">
+              <input
+                type="text"
+                className="form-control form-control-sm"
+                style={{ maxWidth: '360px' }}
+                placeholder={lang('watermarkTextPlaceholder')}
+                value={watermarkText}
+                onChange={(e) => setWatermarkText(e.target.value)}
+              />
+            </div>
+          )}
+
+          {watermarkType === 'image' && (
+            <div className="d-flex flex-wrap align-items-center gap-3 mb-3">
+              <label className="btn btn-outline-primary btn-sm mb-0">
+                <i className="bi bi-image me-1"></i>
+                {uploadingWatermark ? lang('uploading') : lang('watermarkImageUpload')}
+                <input
+                  type="file"
+                  accept="image/png"
+                  className="d-none"
+                  onChange={handleWatermarkUpload}
+                  disabled={uploadingWatermark}
+                />
+              </label>
+              {watermarkImage && (
+                <img
+                  src={uploadUrl(watermarkImage) + '?t=' + watermarkPreviewTs}
+                  alt="watermark"
+                  style={{ maxHeight: '48px', maxWidth: '160px', objectFit: 'contain' }}
+                />
+              )}
+              <span className="text-muted small">{lang('watermarkImageHint')}</span>
+            </div>
+          )}
+
+          {watermarkType !== 'none' && (
+            <button
+              type="button"
+              className="btn btn-outline-primary btn-sm"
+              onClick={handleSaveWatermark}
+              disabled={savingWatermark}
+            >
+              <i className="bi bi-check-lg me-1"></i>
+              {savingWatermark ? lang('saving') : lang('save')}
+            </button>
+          )}
+        </div>
+      </div>
 
       <div className="d-flex flex-wrap gap-2 align-items-center mb-3">
         <div className="btn-group" role="group" aria-label="media filter">

@@ -27,6 +27,7 @@ export default function PostEdit({ forcedPostType = null }) {
   const baselineRef = useRef(null)
   const [showMediaModal, setShowMediaModal] = useState(false)
   const [uploadingCover, setUploadingCover] = useState(false)
+  const [isDraggingCover, setIsDraggingCover] = useState(false)
   const coverFileInputRef = useRef(null)
   const [tags, setTags] = useState([])
   const [patterns, setPatterns] = useState([])
@@ -269,9 +270,8 @@ export default function PostEdit({ forcedPostType = null }) {
     return res.data?.url || res.url || ''
   }
 
-  const handleCoverDirectUpload = async (e) => {
-    const files = Array.from(e.target.files || [])
-    if (files.length === 0) return
+  const uploadCoverFiles = async (files) => {
+    if (!files || files.length === 0) return
 
     setUploadingCover(true)
     try {
@@ -301,6 +301,33 @@ export default function PostEdit({ forcedPostType = null }) {
       if (coverFileInputRef.current) {
         coverFileInputRef.current.value = ''
       }
+    }
+  }
+
+  const handleCoverDirectUpload = (e) => {
+    uploadCoverFiles(Array.from(e.target.files || []))
+  }
+
+  const handleCoverDrop = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setIsDraggingCover(false)
+    if (uploadingCover) return
+    uploadCoverFiles(Array.from(e.dataTransfer?.files || []))
+  }
+
+  const handleCoverDragOver = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!uploadingCover && !isDraggingCover) setIsDraggingCover(true)
+  }
+
+  const handleCoverDragLeave = (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    // 仅当真正离开拖拽区（而非进入子元素）时取消高亮
+    if (!e.currentTarget.contains(e.relatedTarget)) {
+      setIsDraggingCover(false)
     }
   }
 
@@ -421,43 +448,86 @@ export default function PostEdit({ forcedPostType = null }) {
                       {isWorks ? lang('worksMedia') : lang('coverMedia')} *
                     </label>
 
-                    {/* Upload buttons */}
-                    <div className="d-flex gap-2 mb-3">
-                      <input
-                        ref={coverFileInputRef}
-                        type="file"
-                        multiple
-                        accept="image/*,video/mp4"
-                        style={{ display: 'none' }}
-                        onChange={handleCoverDirectUpload}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-primary d-flex align-items-center"
-                        onClick={triggerCoverUpload}
-                        disabled={uploadingCover}
+                    <input
+                      ref={coverFileInputRef}
+                      type="file"
+                      multiple
+                      accept="image/*,video/mp4"
+                      style={{ display: 'none' }}
+                      onChange={handleCoverDirectUpload}
+                    />
+
+                    {isWorks ? (
+                      /* Works 模式：直接把图片拖拽进来的上传区域 */
+                      <div
+                        className={`pt-dropzone mb-3 ${isDraggingCover ? 'is-dragging' : ''}`}
+                        onDragOver={handleCoverDragOver}
+                        onDragEnter={handleCoverDragOver}
+                        onDragLeave={handleCoverDragLeave}
+                        onDrop={handleCoverDrop}
+                        onClick={uploadingCover ? undefined : triggerCoverUpload}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (uploadingCover) return
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            triggerCoverUpload()
+                          }
+                        }}
                       >
                         {uploadingCover ? (
-                          <>
-                            <span className="spinner-border spinner-border-sm me-2"></span>
-                            {lang('uploading')}
-                          </>
+                          <span className="spinner-border text-primary mb-2" role="status"></span>
                         ) : (
-                          <>
-                            <i className="bi bi-cloud-upload me-1"></i>
-                            {lang('uploadImagesVideos')}
-                          </>
+                          <i className="bi bi-cloud-arrow-up pt-dropzone-icon"></i>
                         )}
-                      </button>
-                      <button
-                        type="button"
-                        className="btn btn-outline-secondary d-flex align-items-center"
-                        onClick={() => setShowMediaModal(true)}
-                      >
-                        <i className="bi bi-folder2-open me-1"></i>
-                        {lang('selectFromLibrary')}
-                      </button>
-                    </div>
+                        <div className="fw-semibold">
+                          {uploadingCover ? lang('uploading') : lang('worksDropzoneTitle')}
+                        </div>
+                        <div className="small text-muted mt-1">{lang('worksDropzoneHint')}</div>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary btn-sm mt-3"
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setShowMediaModal(true)
+                          }}
+                        >
+                          <i className="bi bi-folder2-open me-1"></i>
+                          {lang('selectFromLibrary')}
+                        </button>
+                      </div>
+                    ) : (
+                      /* 大片模式：保留原上传按钮 */
+                      <div className="d-flex gap-2 mb-3">
+                        <button
+                          type="button"
+                          className="btn btn-primary d-flex align-items-center"
+                          onClick={triggerCoverUpload}
+                          disabled={uploadingCover}
+                        >
+                          {uploadingCover ? (
+                            <>
+                              <span className="spinner-border spinner-border-sm me-2"></span>
+                              {lang('uploading')}
+                            </>
+                          ) : (
+                            <>
+                              <i className="bi bi-cloud-upload me-1"></i>
+                              {lang('uploadImagesVideos')}
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-outline-secondary d-flex align-items-center"
+                          onClick={() => setShowMediaModal(true)}
+                        >
+                          <i className="bi bi-folder2-open me-1"></i>
+                          {lang('selectFromLibrary')}
+                        </button>
+                      </div>
+                    )}
 
                     <div className="small text-muted mb-3">
                       <i className="bi bi-info-circle me-1"></i>

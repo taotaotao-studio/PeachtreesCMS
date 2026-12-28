@@ -142,7 +142,11 @@ export const optionsAPI = {
   get: () =>
     api.get('/options/index.php'),
   update: (data) =>
-    api.post('/options/update.php', data)
+    api.post('/options/update.php', data),
+  uploadWatermark: (formData) =>
+    api.post('/options/upload-watermark.php', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
 }
 
 // Data import/export API

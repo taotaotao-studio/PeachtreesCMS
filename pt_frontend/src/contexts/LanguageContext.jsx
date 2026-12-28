@@ -17,22 +17,6 @@ const HTML_LANG_MAP = {
   'es-ES': 'es'
 }
 
-const LANG_STORAGE_KEY = 'pt_language'
-
-/** navigator.languages 与支持的语言做精确/前缀匹配 */
-function detectBrowserLanguage() {
-  if (typeof navigator === 'undefined') return null
-  const candidates = navigator.languages || [navigator.language || '']
-  for (const candidate of candidates) {
-    const exact = SUPPORTED_LANGS.find((l) => l.toLowerCase() === candidate.toLowerCase())
-    if (exact) return exact
-    const base = candidate.toLowerCase().split('-')[0]
-    const byBase = SUPPORTED_LANGS.find((l) => l.toLowerCase().split('-')[0] === base)
-    if (byBase) return byBase
-  }
-  return null
-}
-
 export function LanguageProvider({ children }) {
   const { siteOptions, loading: themeLoading } = useTheme()
 
@@ -43,7 +27,8 @@ export function LanguageProvider({ children }) {
 
   const loadLanguage = useCallback(async (langCode) => {
     try {
-      const response = await fetch(languageUrl(langCode))
+      // no-cache：每次都向服务器校验语言包，避免浏览器缓存旧翻译导致改了语言包不生效
+      const response = await fetch(languageUrl(langCode), { cache: 'no-cache' })
       if (!response.ok) throw new Error(`Failed to load ${langCode}`)
       const data = await response.json()
       setTranslations(prev => ({ ...prev, [langCode]: data }))
@@ -52,21 +37,18 @@ export function LanguageProvider({ children }) {
     }
   }, [])
 
-  // After siteOptions is loaded, decide the language:
-  //   1. user's manual choice persisted in localStorage
-  //   2. browser language (auto-detect, first visit)
-  //   3. the site's default language
+  // 清理旧版本遗留的手动语言偏好，避免与新逻辑（完全由站点默认语言决定）混淆
+  useEffect(() => {
+    try { localStorage.removeItem('pt_language') } catch { /* private mode */ }
+  }, [])
+
+  // 语言完全由系统设置 default_lang 决定（后台左栏语言下拉框已移除，
+  // 不再读取 localStorage 或浏览器语言，避免覆盖站点默认语言）
   useEffect(() => {
     if (themeLoading) return
 
-    const stored = (() => {
-      try { return localStorage.getItem(LANG_STORAGE_KEY) } catch { return null }
-    })()
     const siteLang = siteOptions?.default_lang || 'zh-CN'
-    const targetLang =
-      (stored && SUPPORTED_LANGS.includes(stored) && stored) ||
-      detectBrowserLanguage() ||
-      siteLang
+    const targetLang = SUPPORTED_LANGS.includes(siteLang) ? siteLang : 'zh-CN'
 
     const applyLanguage = async () => {
       // 并行加载目标语言 + 回退语言（减少首屏等待）
@@ -91,22 +73,12 @@ export function LanguageProvider({ children }) {
     return current[key] || fallback[key] || key
   }
 
-  const setLanguageWithStorage = (newLang) => {
-    if (!SUPPORTED_LANGS.includes(newLang)) return
-    try { localStorage.setItem(LANG_STORAGE_KEY, newLang) } catch { /* private mode */ }
-    setLanguage(newLang)
-    // 立即补载语言包（避免切换后短暂缺词）
-    if (!translations[newLang]) {
-      loadLanguage(newLang)
-    }
-  }
-
   if (loading) {
     return <div style={{ padding: '20px', textAlign: 'center' }}>Loading Language...</div>
   }
 
   return (
-    <LanguageContext.Provider value={{ language, lang, loading, setLanguage: setLanguageWithStorage }}>
+    <LanguageContext.Provider value={{ language, lang, loading }}>
       {children}
     </LanguageContext.Provider>
   )

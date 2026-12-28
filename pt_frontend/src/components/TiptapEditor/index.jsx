@@ -72,6 +72,8 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
   const imageInputRef = useRef(null)
   const videoInputRef = useRef(null)
   const audioInputRef = useRef(null)
+  const modalFileInputRef = useRef(null)
+  const [isDraggingModal, setIsDraggingModal] = useState(false)
   const [uploadingMedia, setUploadingMedia] = useState(false)
   const [showSource, setShowSource] = useState(false)
   const [sourceCode, setSourceCode] = useState(value || '')
@@ -86,6 +88,10 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
   const mediaPerPage = 50
 
   const editor = useEditor({
+    // React 18 StrictMode 下立即渲染会在 effect 双调用中被 destroy，
+    // 导致 editor.schema 变 null、getHTML() 报 "can't access property cached"。
+    // 关闭首屏同步渲染，让编辑器在 effect 中异步创建（Tiptap 官方推荐）。
+    immediatelyRender: false,
     extensions: [
       StarterKit.configure({
         link: false
@@ -119,7 +125,7 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
   })
 
   useEffect(() => {
-    if (!editor) return
+    if (!editor || editor.isDestroyed) return
     const nextValue = value || ''
     if (editor.getHTML() !== nextValue) {
       editor.commands.setContent(nextValue, false)
@@ -154,6 +160,17 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
     }
   }, [mediaType, showMediaModal])
 
+  const modalFiles = useMemo(() => {
+    const list = mediaFiles.filter((file) => file.type === mediaType)
+    const start = (mediaPage - 1) * mediaPerPage
+    return {
+      total: list.length,
+      items: list.slice(start, start + mediaPerPage)
+    }
+  }, [mediaFiles, mediaType, mediaPage])
+
+  // 必须放在所有 hooks 之后：immediatelyRender:false 时首帧 editor 为 null，
+  // 若提前 return 会跳过后续 hook 导致 React #310（hook 数量不一致）
   if (!editor) return null
 
   const handleImageSelect = () => {
@@ -223,9 +240,8 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
     setShowMediaModal(false)
   }
 
-  const handleModalUpload = async (event) => {
-    const files = Array.from(event.target.files || [])
-    if (files.length === 0) return
+  const uploadModalFiles = async (files) => {
+    if (!files || files.length === 0) return
     setMediaUploading(true)
     try {
       const formData = new FormData()
@@ -240,18 +256,35 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
       toast(err.message || lang('uploadFailed'), 'error')
     } finally {
       setMediaUploading(false)
-      event.target.value = ''
+      if (modalFileInputRef.current) modalFileInputRef.current.value = ''
     }
   }
 
-  const modalFiles = useMemo(() => {
-    const list = mediaFiles.filter((file) => file.type === mediaType)
-    const start = (mediaPage - 1) * mediaPerPage
-    return {
-      total: list.length,
-      items: list.slice(start, start + mediaPerPage)
+  const handleModalUpload = (event) => {
+    uploadModalFiles(Array.from(event.target.files || []))
+  }
+
+  const handleModalDrop = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    setIsDraggingModal(false)
+    if (mediaUploading) return
+    uploadModalFiles(Array.from(event.dataTransfer?.files || []))
+  }
+
+  const handleModalDragOver = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!mediaUploading && !isDraggingModal) setIsDraggingModal(true)
+  }
+
+  const handleModalDragLeave = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!event.currentTarget.contains(event.relatedTarget)) {
+      setIsDraggingModal(false)
     }
-  }, [mediaFiles, mediaType, mediaPage])
+  }
 
   const totalPages = Math.max(1, Math.ceil(modalFiles.total / mediaPerPage))
 
@@ -411,20 +444,41 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
                 <i className="bi bi-x-lg"></i>
               </button>
             </div>
-            <div className="d-flex align-items-center gap-2 mb-3">
-              <label className="btn btn-primary btn-sm mb-0">
-                <i className="bi bi-upload me-1"></i>
-                {mediaUploading ? lang('uploading') : lang('mediaUpload')}
-                <input
-                  type="file"
-                  multiple
-                  accept={mediaType === 'image' ? 'image/*' : mediaType === 'video' ? 'video/*' : 'audio/*'}
-                  className="d-none"
-                  onChange={handleModalUpload}
-                  disabled={mediaUploading}
-                />
-              </label>
-              <span className="text-muted small">{lang('mediaUploadHint')}</span>
+            <div
+              className={`pt-dropzone pt-dropzone-sm mb-3 ${isDraggingModal ? 'is-dragging' : ''}`}
+              onDragOver={handleModalDragOver}
+              onDragEnter={handleModalDragOver}
+              onDragLeave={handleModalDragLeave}
+              onDrop={handleModalDrop}
+              onClick={mediaUploading ? undefined : () => modalFileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              onKeyDown={(event) => {
+                if (mediaUploading) return
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault()
+                  modalFileInputRef.current?.click()
+                }
+              }}
+            >
+              <input
+                ref={modalFileInputRef}
+                type="file"
+                multiple
+                accept={mediaType === 'image' ? 'image/*' : mediaType === 'video' ? 'video/*' : 'audio/*'}
+                className="d-none"
+                onChange={handleModalUpload}
+                disabled={mediaUploading}
+              />
+              {mediaUploading ? (
+                <span className="spinner-border spinner-border-sm text-primary mb-2" role="status"></span>
+              ) : (
+                <i className="bi bi-cloud-arrow-up pt-dropzone-icon"></i>
+              )}
+              <div className="fw-semibold small">
+                {mediaUploading ? lang('uploading') : lang('mediaDropzoneTitle')}
+              </div>
+              <div className="small text-muted">{lang('mediaDropzoneHint')}</div>
             </div>
 
             {mediaLoading ? (

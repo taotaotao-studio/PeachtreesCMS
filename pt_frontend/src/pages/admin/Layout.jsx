@@ -9,7 +9,7 @@ import AdminBrandMark from '../../components/AdminBrandMark'
 
 export default function AdminLayout() {
   const { user, installPhpExists, logout } = useAuth()
-  const { lang, language, setLanguage } = useLanguage()
+  const { lang, language } = useLanguage()
   const { siteOptions } = useTheme()
   const [plugins, setPlugins] = useState([])
 
@@ -17,16 +17,6 @@ export default function AdminLayout() {
   const siteTitle = siteOptions?.site_title?.trim() || 'PeachtreesCMS'
   const displayName = user?.nickname || user?.username || 'U'
   const avatarInitial = displayName.trim().charAt(0).toUpperCase()
-
-  const langNames = {
-    'zh-CN': lang('chineseSimplified'),
-    'en-US': lang('english'),
-    'ja-JP': lang('japanese'),
-    'ko-KR': lang('korean'),
-    'de-DE': lang('german'),
-    'fr-FR': lang('french'),
-    'es-ES': lang('spanish')
-  }
 
   useEffect(() => {
     // Only load plugins list if the user is an administrator
@@ -189,22 +179,6 @@ export default function AdminLayout() {
             </ul>
           </nav>
 
-          {/* Sidebar footer: language selector */}
-          <div className="admin-sidebar-footer">
-            <div className="admin-lang-wrap">
-              <i className="bi bi-globe2 admin-lang-icon" aria-hidden="true"></i>
-              <select
-                className="admin-lang-select"
-                value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                title="Language"
-              >
-                {Object.entries(langNames).map(([code, name]) => (
-                  <option key={code} value={code}>{name}</option>
-                ))}
-              </select>
-            </div>
-          </div>
         </aside>
 
         {/* Main content */}
