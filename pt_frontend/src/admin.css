@@ -387,7 +387,16 @@ body {
   --bs-btn-hover-color: #ffffff;
   --bs-btn-active-bg: #09090b;
   --bs-btn-active-border-color: #09090b;
+  --bs-btn-active-color: #ffffff;
   background-color: #ffffff;
+}
+
+.admin-main .btn-outline-primary:hover,
+.admin-main .btn-outline-primary:focus-visible,
+.admin-main .btn-outline-primary:active {
+  background-color: #18181b;
+  border-color: #18181b;
+  color: #ffffff;
 }
 
 .admin-main .btn-outline-secondary {
@@ -399,13 +408,32 @@ body {
   background-color: #ffffff;
 }
 
+.admin-main .btn-outline-secondary:hover,
+.admin-main .btn-outline-secondary:focus-visible,
+.admin-main .btn-outline-secondary:active {
+  background-color: #f4f4f1;
+  border-color: #d4d4d8;
+  color: #18181b;
+}
+
 .admin-main .btn-outline-danger {
   --bs-btn-color: #b91c1c;
   --bs-btn-border-color: #fecaca;
   --bs-btn-hover-bg: #dc2626;
   --bs-btn-hover-border-color: #dc2626;
   --bs-btn-hover-color: #ffffff;
+  --bs-btn-active-bg: #b91c1c;
+  --bs-btn-active-border-color: #b91c1c;
+  --bs-btn-active-color: #ffffff;
   background-color: #ffffff;
+}
+
+.admin-main .btn-outline-danger:hover,
+.admin-main .btn-outline-danger:focus-visible,
+.admin-main .btn-outline-danger:active {
+  background-color: #dc2626;
+  border-color: #dc2626;
+  color: #ffffff;
 }
 
 .admin-main .btn-success {
@@ -1200,4 +1228,29 @@ textarea.font-monospace,
 
 .pt-dropzone-sm .pt-dropzone-icon {
   font-size: 1.4rem;
+}
+
+/* Media library card meta — stack on narrow cards */
+.media-card-meta {
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Media library card meta — stack on narrow cards */
+.media-card-meta {
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* Media library card actions — keep buttons on one row */
+.media-card-actions {
+  flex-wrap: nowrap !important;
+}
+
+.media-card-actions .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+  white-space: nowrap;
 }

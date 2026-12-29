@@ -70,3 +70,10 @@
 
 - 调试过程中测试脚本曾覆盖 `watermark_text`，如果后台“文字水印”内容为空，需在媒体库中重新填写并保存。
 - 本地部署需重新执行 `vite build`，并将 `dist` 与 `pt_api` 同步到 `/var/www/html`；部署文件权限应为 `644`（目录 `755`，可写内容目录 `2775`），避免 nginx 返回 403。
+
+## 作品列表与媒体库修复（2026-12-29）
+
+- **作品列表显示为 2 列**：CSS `column-count: 3` 在懒加载图片高度变化后出现列平衡异常（4 张卡片只排了 2 列）。`Home/index.jsx` 改为按视口宽度（>900 三列 / ≤900 两列 / ≤560 单列）将作品分配到 `.works-masonry-col` 列容器；4 个主题的 `style.css` 追加 flex 列布局覆盖原多列规则，确保桌面端稳定显示 3 列。
+- **作品卡片数量角标**：4 个主题的 `.work-card-count` 背景透明度由约 0.65~0.72 调整为 0.2。
+- **媒体库卡片**：移除卡片上的文件路径（`filePath` / `file.path`）展示，大小与修改时间改为上下两行排布；查看/删除按钮容器改为不换行并等宽收缩，保持同一行。
+- **后台按钮 hover 颜色异常**：`admin.css` 中针对 outline 按钮的 `background-color: #fff` 覆盖了 Bootstrap 的 hover 背景，导致 hover 时白底白字；补充 `:hover` / `:focus-visible` / `:active` 规则（primary 深色底白字、danger 红底白字、secondary 浅灰底深字）。

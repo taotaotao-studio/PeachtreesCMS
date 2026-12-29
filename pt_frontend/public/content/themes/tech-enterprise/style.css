@@ -1680,7 +1680,7 @@ body:has(.main-big-picture-cover) {
   right: 0.6rem;
   padding: 0.16rem 0.55rem;
   border-radius: 5px;
-  background-color: rgba(15, 23, 42, 0.72);
+  background-color: rgba(15, 23, 42, 0.2);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border: 1px solid rgba(226, 232, 240, 0.2);
@@ -1880,4 +1880,26 @@ body:has(.main-big-picture-cover) {
   text-overflow: ellipsis;
   white-space: nowrap;
   max-width: 55%;
+}
+
+/* Works masonry — JS-distributed flex columns (guarantees 3 columns on desktop) */
+.works-masonry {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.25rem;
+  column-count: auto;
+}
+
+.works-masonry-col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.works-masonry-col .work-card {
+  margin-bottom: 0;
+  break-inside: auto;
+  -webkit-column-break-inside: auto;
 }

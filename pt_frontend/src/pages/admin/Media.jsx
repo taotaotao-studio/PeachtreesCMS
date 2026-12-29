@@ -432,13 +432,11 @@ export default function Media() {
               <div className="card h-100 shadow-sm" key={file.path}>
                 <div className="media-preview">{renderPreview(file)}</div>
                 <div className="card-body">
-                  <div className="small text-muted mb-2">{lang('filePath')}</div>
-                  <div className="text-break mb-2">{file.path}</div>
-                  <div className="d-flex justify-content-between small text-muted mb-3">
-                    <span>{lang('fileSize')}: {formatSize(file.size)}</span>
-                    <span>{lang('lastModified')}: {file.modified_at}</span>
+                  <div className="small text-muted mb-3 media-card-meta">
+                    <div>{lang('fileSize')}: {formatSize(file.size)}</div>
+                    <div>{lang('lastModified')}: {file.modified_at}</div>
                   </div>
-                  <div className="d-flex gap-2 flex-wrap">
+                  <div className="d-flex gap-2 flex-nowrap media-card-actions">
                     <a className="btn btn-outline-primary btn-sm" href={uploadUrl(file.url || file.path)} target="_blank" rel="noopener noreferrer">
                       <i className="bi bi-box-arrow-up-right me-1"></i>
                       {lang('view')}

@@ -30,6 +30,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [lightbox, setLightbox] = useState({ images: [], index: -1 })
+  const [worksCols, setWorksCols] = useState(() => (typeof window !== 'undefined' ? (window.innerWidth <= 560 ? 1 : window.innerWidth <= 900 ? 2 : 3) : 3))
   const [searchParams, setSearchParams] = useSearchParams()
   const { lang } = useLanguage()
   const { layout } = useTheme()
@@ -44,6 +45,15 @@ export default function Home() {
   useEffect(() => {
     loadPosts()
   }, [page, tag, year])
+
+  useEffect(() => {
+    const updateCols = () => {
+      const width = window.innerWidth
+      setWorksCols(width <= 560 ? 1 : width <= 900 ? 2 : 3)
+    }
+    window.addEventListener('resize', updateCols)
+    return () => window.removeEventListener('resize', updateCols)
+  }, [])
 
   // Dynamically load category page pattern CSS
   useEffect(() => {
@@ -110,39 +120,51 @@ export default function Home() {
     tagInfo?.display_mode === 'works' ||
     (Boolean(tag) && posts.length > 0 && posts.every(p => p.post_type === 'works'))
 
-  const renderWorksMasonry = () => (
-    <div className="works-masonry">
-      {posts.map(post => {
-        const media = normalizeCoverMedia(post.cover_media)
-        const cover = media[0]
-        const coverSrc = cover ? uploadUrl(cover.path) : ''
-        return (
-          <article key={post.id} className="work-card">
-            <Link to={`/post/${post.slug || post.id}`} className="work-card-link">
-              <div className="work-card-media">
-                {cover ? (
-                  isMp4(cover.path) ? (
-                    <video src={coverSrc} muted playsInline preload="metadata" />
-                  ) : (
-                    <img src={coverSrc} alt={post.title || ''} loading="lazy" decoding="async" />
-                  )
-                ) : (
-                  <div className="work-card-placeholder" />
-                )}
-                {media.length > 1 && (
-                  <span className="work-card-count">{media.length}</span>
-                )}
-              </div>
-              <div className="work-card-info">
-                {post.title && <h2>{post.title}</h2>}
-                <small>{post.created_at?.split(' ')[0]}</small>
-              </div>
-            </Link>
-          </article>
-        )
-      })}
-    </div>
-  )
+  const renderWorkCard = (post) => {
+    const media = normalizeCoverMedia(post.cover_media)
+    const cover = media[0]
+    const coverSrc = cover ? uploadUrl(cover.path) : ''
+    return (
+      <article key={post.id} className="work-card">
+        <Link to={`/post/${post.slug || post.id}`} className="work-card-link">
+          <div className="work-card-media">
+            {cover ? (
+              isMp4(cover.path) ? (
+                <video src={coverSrc} muted playsInline preload="metadata" />
+              ) : (
+                <img src={coverSrc} alt={post.title || ''} loading="lazy" decoding="async" />
+              )
+            ) : (
+              <div className="work-card-placeholder" />
+            )}
+            {media.length > 1 && (
+              <span className="work-card-count">{media.length}</span>
+            )}
+          </div>
+          <div className="work-card-info">
+            {post.title && <h2>{post.title}</h2>}
+            <small>{post.created_at?.split(' ')[0]}</small>
+          </div>
+        </Link>
+      </article>
+    )
+  }
+
+  const renderWorksMasonry = () => {
+    const columns = Array.from({ length: worksCols }, () => [])
+    posts.forEach((post, index) => {
+      columns[index % worksCols].push(post)
+    })
+    return (
+      <div className="works-masonry" style={{ '--works-cols': worksCols }}>
+        {columns.map((column, columnIndex) => (
+          <div className="works-masonry-col" key={columnIndex}>
+            {column.map(renderWorkCard)}
+          </div>
+        ))}
+      </div>
+    )
+  }
 
   const renderTweetCard = (post) => {
     const { textHtml, images } = extractTweetParts(post.content)
