@@ -60,13 +60,12 @@ if (!$probe) {
 }
 imagedestroy($probe);
 
-$projectRoot = dirname(__DIR__, 2);
-$watermarkDir = $projectRoot . '/content/watermark';
-$relativePath = 'content/watermark/watermark.png';
+$watermarkDir = rtrim(WATERMARK_DIR, '/\\');
+$relativePath = WATERMARK_REL_PREFIX . '/watermark.png';
 $absolutePath = $watermarkDir . '/watermark.png';
 
 if (!is_dir($watermarkDir)) {
-    if (!@mkdir($watermarkDir, 0777, true) && !is_dir($watermarkDir)) {
+    if (!@mkdir($watermarkDir, 0775, true) && !is_dir($watermarkDir)) {
         serverError('Failed to create watermark directory');
     }
 }

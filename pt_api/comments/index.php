@@ -22,8 +22,8 @@ $page = max(1, intval($_GET['page'] ?? 1));
 $pageSize = max(1, min(100, intval($_GET['page_size'] ?? 20)));
 $flat = isset($_GET['flat']) && $_GET['flat'] === '1'; // Whether to return flat list (admin needs this)
 
-// Check if admin privileges are needed (to view all status comments)
-$isAdmin = isAdmin();
+// Check if admin privileges are available (Bearer tokens also require comments:read scope)
+$isAdmin = isAdmin() && hasScope('comments:read');
 
 // Validate input
 // If not admin, must provide post_id

@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST
     error('Method not allowed', 405);
 }
 
-// Verify admin privileges — only admins can moderate comments
-requireAdmin();
+// Verify admin privileges — only admins (or tokens with comments:moderate) can moderate comments
+requireAdmin('comments:moderate');
 
 // Get request parameters
 $input = getJsonInput();

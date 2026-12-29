@@ -3,6 +3,7 @@ import { optionsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import TiptapSimpleEditor from '../../components/TiptapSimpleEditor'
+import ApiTokensCard from '../../components/ApiTokensCard'
 import SystemUpdateCard from '../../components/SystemUpdateCard'
 import { toast } from '../../utils/toast'
 
@@ -482,6 +483,8 @@ export default function Settings() {
                     )}
                 </div>
             </div>
+
+            <ApiTokensCard />
 
             <SystemUpdateCard />
         </div>

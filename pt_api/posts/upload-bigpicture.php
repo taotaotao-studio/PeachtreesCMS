@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     error('Method not allowed', 405);
 }
 
-$user = requireAuth();
+$user = requireAuth('media:write');
 $mediaUserId = (int)$user['id'];
 
 try {

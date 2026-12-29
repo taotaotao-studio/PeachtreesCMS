@@ -211,6 +211,24 @@ CREATE TABLE IF NOT EXISTS `pt_comments` (
   CONSTRAINT `pt_comments_ibfk_2` FOREIGN KEY (`user_id`) REFERENCES `pt_comment_users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Table: pt_api_tokens (Personal Access Tokens for MCP / Agent clients)
+CREATE TABLE IF NOT EXISTS `pt_api_tokens` (
+  `id` int NOT NULL AUTO_INCREMENT,
+  `user_id` int NOT NULL,
+  `name` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Token 备注名称',
+  `token_prefix` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT 'Token 前缀用于识别',
+  `token_hash` char(64) CHARACTER SET ascii NOT NULL COMMENT 'SHA-256 哈希',
+  `scopes` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'posts:read,posts:write,tags:read,media:read,media:write,comments:read' COMMENT '逗号分隔权限范围',
+  `expires_at` datetime DEFAULT NULL COMMENT '过期时间，NULL 为永不过期',
+  `last_used_at` datetime DEFAULT NULL COMMENT '最近使用时间',
+  `revoked_at` datetime DEFAULT NULL COMMENT '吊销时间',
+  `created_at` datetime DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_token_hash` (`token_hash`),
+  KEY `idx_user_id` (`user_id`),
+  CONSTRAINT `pt_api_tokens_ibfk_1` FOREIGN KEY (`user_id`) REFERENCES `pt_users` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 
 /*!40103 SET TIME_ZONE=IFNULL(@OLD_TIME_ZONE, 'system') */;
 /*!40101 SET SQL_MODE=IFNULL(@OLD_SQL_MODE, '') */;

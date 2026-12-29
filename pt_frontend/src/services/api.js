@@ -185,4 +185,14 @@ export const updateAPI = {
     api.post('/update/apply.php')
 }
 
+// API Tokens (session admin only — used by external MCP / Agent clients)
+export const tokensAPI = {
+  getList: () =>
+    api.get('/tokens/index.php'),
+  create: (data) =>
+    api.post('/tokens/create.php', data),
+  revoke: (id) =>
+    api.post('/tokens/revoke.php', { id })
+}
+
 export default api

@@ -41,9 +41,10 @@ try {
         $options[$row['option_key']] = $row['option_value'];
     }
 
-    // Non-admin callers only see the public whitelist
+    // Non-admin callers AND Bearer API tokens only see the public whitelist
+    // (prevents API tokens from reading internal secrets such as mail_publish_secret)
     $user = getCurrentUser();
-    if (!$user || (int)($user['role'] ?? 2) !== 1) {
+    if (!$user || (int)($user['role'] ?? 2) !== 1 || isTokenAuth()) {
         $filtered = [];
         foreach ($publicKeys as $key) {
             if (array_key_exists($key, $options)) {

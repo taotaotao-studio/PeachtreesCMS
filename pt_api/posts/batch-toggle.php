@@ -15,11 +15,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST
     error('Method not allowed', 405);
 }
 
-$currentUser = requireAuth();
+$currentUser = requireAuth('posts:write');
 
-$input = getJsonInput();
+$input = getJsonInput() ?: [];
 $ids = $input['ids'] ?? [];
 $active = isset($input['active']) ? intval($input['active']) : 0;
+
+if (!in_array($active, [0, 1], true)) {
+    error('Invalid active value (expected 0 or 1)', 400, 'VALIDATION_ERROR');
+}
 
 if (!is_array($ids) || empty($ids)) {
     error('No post IDs provided');

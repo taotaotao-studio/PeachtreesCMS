@@ -32,45 +32,58 @@ function success(mixed $data = null, string $message = 'Success'): never {
  * Error response
  * @param string $message Error message
  * @param int $status HTTP status code
+ * @param string|null $code Optional machine-readable error code (e.g. SLUG_CONFLICT)
+ * @param mixed $details Optional structured details for clients/agents
  */
-function error(string $message = 'Error', int $status = 400): never {
-    jsonResponse([
+function error(string $message = 'Error', int $status = 400, ?string $code = null, mixed $details = null): never {
+    $payload = [
         'success' => false,
         'message' => $message,
         'data' => null
-    ], $status);
+    ];
+    if ($code !== null && $code !== '') {
+        $payload['code'] = $code;
+    }
+    if ($details !== null) {
+        $payload['details'] = $details;
+    }
+    jsonResponse($payload, $status);
 }
 
 /**
  * Unauthorized response
  * @param string $message Message
+ * @param string $code Machine-readable error code
  */
-function unauthorized(string $message = 'Unauthorized'): never {
-    error($message, 401);
+function unauthorized(string $message = 'Unauthorized', string $code = 'UNAUTHORIZED'): never {
+    error($message, 401, $code);
 }
 
 /**
  * Forbidden response
  * @param string $message Message
+ * @param string $code Machine-readable error code
  */
-function forbidden(string $message = 'Forbidden'): never {
-    error($message, 403);
+function forbidden(string $message = 'Forbidden', string $code = 'FORBIDDEN'): never {
+    error($message, 403, $code);
 }
 
 /**
  * Not found response
  * @param string $message Message
+ * @param string $code Machine-readable error code
  */
-function notFound(string $message = 'Not Found'): never {
-    error($message, 404);
+function notFound(string $message = 'Not Found', string $code = 'NOT_FOUND'): never {
+    error($message, 404, $code);
 }
 
 /**
  * Server error response
  * @param string $message Message
+ * @param string $code Machine-readable error code
  */
-function serverError(string $message = 'Internal Server Error'): never {
-    error($message, 500);
+function serverError(string $message = 'Internal Server Error', string $code = 'SERVER_ERROR'): never {
+    error($message, 500, $code);
 }
 
 /**

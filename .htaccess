@@ -36,6 +36,10 @@ Options -Indexes
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # Forward Authorization header to PHP (Apache CGI/FPM strips it otherwise)
+  RewriteCond %{HTTP:Authorization} .
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
   # Belt-and-braces: same two runtime dirs, plus the dotfiles, via mod_rewrite.
   RewriteRule ^pt_api/(sessions|rate_limits)/ - [F,L]
   RewriteRule ^pt_api/\.(env|installed)$ - [F,L]

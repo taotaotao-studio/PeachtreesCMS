@@ -397,16 +397,16 @@ function jpegExifOrientation(string $path): int
  * @param resource|\GdImage $img
  * @return resource|\GdImage
  */
-function applyImageOrientation($img, int $orientation, bool $isPng)
+function applyImageOrientation($img, int $orientation, bool $hasAlpha)
 {
     if ($orientation <= 1 || $orientation > 8) {
         return $img;
     }
     imagealphablending($img, false);
-    if ($isPng) {
+    if ($hasAlpha) {
         imagesavealpha($img, true);
     }
-    $bg = imagecolorallocatealpha($img, 0, 0, 0, $isPng ? 127 : 0);
+    $bg = imagecolorallocatealpha($img, 0, 0, 0, $hasAlpha ? 127 : 0);
     $out = $img;
     switch ($orientation) {
         case 2: // 水平镜像
@@ -421,23 +421,15 @@ function applyImageOrientation($img, int $orientation, bool $isPng)
             $out = $img;
             break;
         case 5: // 转置：顺时针 90° + 水平镜像
-            $r = imagerotate($img, -90, $bg) ?: $img;
-            if ($r !== $img) {
-                imagedestroy($img);
-            }
-            imageflip($r, IMG_FLIP_HORIZONTAL);
-            $out = $r;
+            $out = imagerotate($img, -90, $bg) ?: $img;
+            imageflip($out, IMG_FLIP_HORIZONTAL);
             break;
         case 6: // 顺时针 90°（手机竖拍最常见）
             $out = imagerotate($img, -90, $bg) ?: $img;
             break;
         case 7: // 横置：逆时针 90° + 水平镜像
-            $r = imagerotate($img, 90, $bg) ?: $img;
-            if ($r !== $img) {
-                imagedestroy($img);
-            }
-            imageflip($r, IMG_FLIP_HORIZONTAL);
-            $out = $r;
+            $out = imagerotate($img, 90, $bg) ?: $img;
+            imageflip($out, IMG_FLIP_HORIZONTAL);
             break;
         case 8: // 逆时针 90°
             $out = imagerotate($img, 90, $bg) ?: $img;
@@ -447,105 +439,18 @@ function applyImageOrientation($img, int $orientation, bool $isPng)
         imagedestroy($img);
     }
     imagealphablending($out, true);
-    if ($isPng) {
+    if ($hasAlpha) {
         imagesavealpha($out, true);
     }
     return $out;
 }
 
 /**
- * 若图片长边超过上限，则按比例等比缩放并覆盖写回原文件。
- * 同时按 EXIF Orientation 把像素转到正确显示方向（重写会丢失 EXIF 标记）。
- *
- * 仅处理 jpeg/png/webp（GD 可用时）；GIF 保持原样以免破坏动画。
- * 未缩放且无需方向修正返回 null；否则返回写回后的文件字节数。
+ * 兼容入口：按长边上限缩放并矫正 EXIF 方向（委托给单遍处理管线，不叠加水印）。
  */
 function resizeUploadedImageIfNeeded(string $path, string $mime, int $maxEdge): ?int
 {
-    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-        return null;
-    }
-    if (!function_exists('imagecreatetruecolor') || !is_file($path)) {
-        return null;
-    }
-
-    $info = @getimagesize($path);
-    if (!$info || !isset($info[0], $info[1])) {
-        return null;
-    }
-    $width = (int)$info[0];
-    $height = (int)$info[1];
-    $orientation = $mime === 'image/jpeg' ? jpegExifOrientation($path) : 1;
-    $longEdge = max($width, $height);
-    if ($longEdge <= $maxEdge && $orientation === 1) {
-        return null;
-    }
-
-    switch ($mime) {
-        case 'image/jpeg':
-            $src = @imagecreatefromjpeg($path);
-            break;
-        case 'image/png':
-            $src = @imagecreatefrompng($path);
-            break;
-        case 'image/webp':
-            $src = @imagecreatefromwebp($path);
-            break;
-        default:
-            return null;
-    }
-    if (!$src) {
-        return null;
-    }
-
-    // 先按 EXIF Orientation 把像素转到正确方向（重写会剥离 EXIF，必须在此之前修正）
-    $src = applyImageOrientation($src, $orientation, $mime === 'image/png');
-    $width = imagesx($src);
-    $height = imagesy($src);
-    $longEdge = max($width, $height);
-
-    if ($longEdge > $maxEdge) {
-        $ratio = $maxEdge / $longEdge;
-        $newWidth = max(1, (int)round($width * $ratio));
-        $newHeight = max(1, (int)round($height * $ratio));
-        $dst = imagecreatetruecolor($newWidth, $newHeight);
-        if (!$dst) {
-            imagedestroy($src);
-            return null;
-        }
-
-        if ($mime === 'image/png') {
-            imagealphablending($dst, false);
-            imagesavealpha($dst, true);
-            $transparent = imagecolorallocatealpha($dst, 0, 0, 0, 127);
-            imagefilledrectangle($dst, 0, 0, $newWidth, $newHeight, $transparent);
-        } else {
-            imagealphablending($dst, true);
-        }
-
-        imagecopyresampled($dst, $src, 0, 0, 0, 0, $newWidth, $newHeight, $width, $height);
-        imagedestroy($src);
-    } else {
-        // 仅做了方向修正，无需缩放
-        $dst = $src;
-    }
-
-    switch ($mime) {
-        case 'image/jpeg':
-            $ok = imagejpeg($dst, $path, 85);
-            break;
-        case 'image/png':
-            imagesavealpha($dst, true);
-            $ok = imagepng($dst, $path, 6);
-            break;
-        case 'image/webp':
-            $ok = imagewebp($dst, $path, 85);
-            break;
-    }
-    imagedestroy($dst);
-
-    clearstatcache(true, $path);
-    return !empty($ok) && is_file($path) ? (int)filesize($path) : null;
+    return processUploadedImage($path, $mime, $maxEdge, ['type' => 'none', 'text' => '', 'image' => '']);
 }
 
 /**
@@ -587,36 +492,47 @@ function uploadWatermarkConfig(): array
 }
 
 /**
- * 解析水印 PNG 的绝对路径，并做目录穿越防护。
+ * 解析水印 PNG 的绝对路径，优先按 WATERMARK_DIR / CONTENT_DIR 解析，并做目录穿越防护。
  */
 function watermarkImageAbsolutePath(string $relativePath): ?string
 {
     if ($relativePath === '' || !str_ends_with(strtolower($relativePath), '.png')) {
         return null;
     }
-    $projectRoot = dirname(__DIR__, 2); // /var/www/html
     $normalized = ltrim(str_replace('\\', '/', $relativePath), '/');
-    // 仅允许 content/ 下的相对路径
-    if (!str_starts_with($normalized, 'content/')) {
+    // 仅允许 content/ 下的相对路径，禁止目录穿越
+    if (!str_starts_with($normalized, 'content/') || str_contains($normalized, '..')) {
         return null;
     }
-    if (str_contains($normalized, '..')) {
-        return null;
+
+    $candidates = [];
+    if (defined('WATERMARK_DIR') && defined('WATERMARK_REL_PREFIX') && str_starts_with($normalized, WATERMARK_REL_PREFIX . '/')) {
+        $sub = substr($normalized, strlen(WATERMARK_REL_PREFIX . '/'));
+        $candidates[] = rtrim(WATERMARK_DIR, '/\\') . '/' . $sub;
     }
-    $absolute = $projectRoot . '/' . $normalized;
-    return is_file($absolute) ? $absolute : null;
+    if (defined('CONTENT_DIR')) {
+        $candidates[] = rtrim(CONTENT_DIR, '/\\') . '/' . substr($normalized, strlen('content/'));
+    }
+    $candidates[] = dirname(__DIR__, 2) . '/' . $normalized;
+
+    foreach ($candidates as $absolute) {
+        if (is_file($absolute)) {
+            return $absolute;
+        }
+    }
+    return null;
 }
 
 /**
- * 给水印图层生成半透明文字（支持中文，自动选系统字体）。
+ * 给水印图层生成半透明文字（支持中文，自动选系统字体，兼容 Linux / Windows）。
  *
- * @return resource|null GD 图像
+ * @return resource|\GdImage|null GD 图像
  */
 function buildTextWatermarkLayer(string $text, int $baseSize)
 {
     // Times New Roman 风格衬线字体：
-    //   - 纯西文优先真正的 Times New Roman，缺失时用 Liberation Serif（开源的度量兼容替代，字形几乎一致）
-    //   - 含中文时用 Noto Serif CJK（中文衬线体），避免 Liberation Serif 无中文字形而缺字
+    //   - 纯西文优先 Times New Roman / Liberation Serif（度量兼容替代）
+    //   - 含中文/日文/韩文优先 Noto Serif CJK / Windows 宋体・微软雅黑，避免缺字
     $hasCjk = preg_match('/[\x{3400}-\x{4DBF}\x{4E00}-\x{9FFF}\x{3040}-\x{30FF}\x{AC00}-\x{D7AF}]/u', $text) === 1;
     $fontCandidates = $hasCjk ? [
         '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc',
@@ -624,12 +540,16 @@ function buildTextWatermarkLayer(string $text, int $baseSize)
         '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
         '/usr/share/fonts/truetype/freefont/FreeSerif.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
+        'C:/Windows/Fonts/simsun.ttc',
+        'C:/Windows/Fonts/msyh.ttc',
     ] : [
         '/usr/share/fonts/truetype/msttcorefonts/Times_New_Roman.ttf',
         '/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf',
         '/usr/share/fonts/truetype/freefont/FreeSerif.ttf',
         '/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf',
         '/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc',
+        'C:/Windows/Fonts/times.ttf',
+        'C:/Windows/Fonts/georgia.ttf',
     ];
     $font = null;
     foreach ($fontCandidates as $candidate) {
@@ -649,8 +569,7 @@ function buildTextWatermarkLayer(string $text, int $baseSize)
         return null;
     }
     // imagettfbbox 返回：左下(0,1) 右下(2,3) 右上(4,5) 左上(6,7)
-    // 高度必须按 顶部(minY) 到 底部(maxY) 计算；旧写法用 bbox[3]-bbox[1] 仅是基线附近高度，
-    // 会把文字顶部裁掉，表现为"水印文字显示不全"。
+    // 高度按 顶部(minY) 到 底部(maxY) 计算，避免文字顶部被裁切
     $minX = min($bbox[0], $bbox[6]);
     $maxX = max($bbox[2], $bbox[4]);
     $minY = min($bbox[5], $bbox[7]);
@@ -675,133 +594,56 @@ function buildTextWatermarkLayer(string $text, int $baseSize)
     $white  = imagecolorallocatealpha($layer, 255, 255, 255, 51); // 主体 60% 不透明
     $x = $pad - (int)$minX;
     $y = $pad - (int)$minY;
-    // 四向深色描边（让浅色背景上也能看清）+ 白色主体
+    // 8 向深色描边（关闭 alpha blending 防止 8 遍叠加变黑），再开启混合绘制平滑白色主体
     foreach ([[-2, 0], [2, 0], [0, -2], [0, 2], [2, 2], [-2, -2], [2, -2], [-2, 2]] as $offset) {
         imagettftext($layer, $size, 0, $x + $offset[0], $y + $offset[1], $shadow, $font, $text);
     }
+    imagealphablending($layer, true);
     imagettftext($layer, $size, 0, $x, $y, $white, $font, $text);
     return $layer;
 }
 
 /**
- * 把带透明通道的水印图层按 alpha 逐像素合成到主图上。
- *
- * GD 的 imagecopy 对 JPEG 这类无 alpha 的目标只做像素覆盖，会把水印文字变成
- * 100% 不透明；这里按 alpha 比例混合，RGBA 图层（PNG 主图）同时保留目标原有 alpha。
+ * 把带透明通道的水印图层合成到主图上（使用 GD 原生 C 层 alpha 混合，大幅优于逐像素 PHP 循环）。
  */
 function compositeWatermarkLayer($dst, $src, int $dstX, int $dstY, bool $keepDstAlpha): void
 {
-    $srcW = imagesx($src);
-    $srcH = imagesy($src);
-    $dstW = imagesx($dst);
-    $dstH = imagesy($dst);
-
-    imagealphablending($dst, false);
+    if (!imageistruecolor($dst)) {
+        imagepalettetotruecolor($dst);
+    }
+    imagealphablending($dst, true);
     if ($keepDstAlpha) {
         imagesavealpha($dst, true);
     }
-
-    for ($sy = 0; $sy < $srcH; $sy++) {
-        $dy = $dstY + $sy;
-        if ($dy < 0 || $dy >= $dstH) {
-            continue;
-        }
-        for ($sx = 0; $sx < $srcW; $sx++) {
-            $dx = $dstX + $sx;
-            if ($dx < 0 || $dx >= $dstW) {
-                continue;
-            }
-            $sc = imagecolorat($src, $sx, $sy);
-            $sa = ($sc >> 24) & 0x7F; // GD alpha: 0=全不透明, 127=全透明
-            if ($sa >= 127) {
-                continue;
-            }
-            $opacity = (127 - $sa) / 127.0;
-            $inv = 1.0 - $opacity;
-            $sr = ($sc >> 16) & 0xFF;
-            $sg = ($sc >> 8) & 0xFF;
-            $sb = $sc & 0xFF;
-
-            $dc = imagecolorat($dst, $dx, $dy);
-            $dr = ($dc >> 16) & 0xFF;
-            $dg = ($dc >> 8) & 0xFF;
-            $db = $dc & 0xFF;
-
-            $r = (int)round($sr * $opacity + $dr * $inv);
-            $g = (int)round($sg * $opacity + $dg * $inv);
-            $b = (int)round($sb * $opacity + $db * $inv);
-
-            if ($keepDstAlpha) {
-                $da = ($dc >> 24) & 0x7F;
-                $outA = $sa + (int)round($da * $inv);
-                if ($outA > 127) {
-                    $outA = 127;
-                }
-                $pixel = ($outA << 24) | ($r << 16) | ($g << 8) | $b;
-            } else {
-                $pixel = ($r << 16) | ($g << 8) | $b;
-            }
-            imagesetpixel($dst, $dx, $dy, $pixel);
-        }
-    }
-
-    imagealphablending($dst, true);
+    imagecopy($dst, $src, $dstX, $dstY, 0, 0, imagesx($src), imagesy($src));
 }
 
 /**
- * 给已落盘的图片添加旋转 -30° 的水印，位置在右下角、距右边和下边各 300px。
+ * 在内存中对 GD 主图叠加旋转 -30°、右下角距边 300px 的水印。
+ * 返回 true 表示已实际叠加水印，false 表示静默跳过。
  *
- * 仅处理 jpeg/png/webp（GD 可用时）；GIF 保持原样以免破坏动画。
- * 水印配置关闭、内容为空或资源不可用时静默跳过，不阻断上传。
- * 成功写回后返回新的文件字节数；未加水印返回 null。
- *
- * @return int|null
+ * @param resource|\GdImage $dst
+ * @param array{type:string,text:string,image:string} $config
  */
-function applyUploadWatermark(string $path, string $mime): ?int
+function overlayWatermarkOnImage($dst, string $mime, array $config): bool
 {
-    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
-        return null;
+    if (!function_exists('imagerotate')) {
+        return false;
     }
-    if (!function_exists('imagecreatetruecolor') || !function_exists('imagerotate') || !is_file($path)) {
-        return null;
+    if (($config['type'] ?? 'none') === 'none') {
+        return false;
     }
-
-    $config = uploadWatermarkConfig();
-    if ($config['type'] === 'none') {
-        return null;
-    }
-    if ($config['type'] === 'text' && $config['text'] === '') {
-        return null;
+    if ($config['type'] === 'text' && ($config['text'] ?? '') === '') {
+        return false;
     }
     $pngPath = null;
     if ($config['type'] === 'image') {
-        $pngPath = watermarkImageAbsolutePath($config['image']);
+        $pngPath = watermarkImageAbsolutePath($config['image'] ?? '');
         if ($pngPath === null) {
-            return null;
+            return false;
         }
     }
 
-    // 先载入主图并矫正 EXIF 方向（重写会剥离 EXIF，若不矫正竖图会变横图）
-    switch ($mime) {
-        case 'image/jpeg':
-            $dst = @imagecreatefromjpeg($path);
-            break;
-        case 'image/png':
-            $dst = @imagecreatefrompng($path);
-            break;
-        default:
-            $dst = @imagecreatefromwebp($path);
-            break;
-    }
-    if (!$dst) {
-        return null;
-    }
-    if ($mime === 'image/jpeg') {
-        $orientation = jpegExifOrientation($path);
-        if ($orientation !== 1) {
-            $dst = applyImageOrientation($dst, $orientation, false);
-        }
-    }
     $dstW = imagesx($dst);
     $dstH = imagesy($dst);
 
@@ -811,13 +653,15 @@ function applyUploadWatermark(string $path, string $mime): ?int
     } else {
         $layer = @imagecreatefrompng($pngPath);
         if ($layer) {
+            if (!imageistruecolor($layer)) {
+                imagepalettetotruecolor($layer);
+            }
             imagealphablending($layer, false);
             imagesavealpha($layer, true);
         }
     }
     if (!$layer) {
-        imagedestroy($dst);
-        return null;
+        return false;
     }
 
     // 水印过大时等比缩小，避免遮挡整张图（最大边不超过主图短边的 45%）
@@ -830,13 +674,15 @@ function applyUploadWatermark(string $path, string $mime): ?int
         $newW = max(1, (int)round($layerW * $ratio));
         $newH = max(1, (int)round($layerH * $ratio));
         $scaled = imagecreatetruecolor($newW, $newH);
-        imagealphablending($scaled, false);
-        imagesavealpha($scaled, true);
-        $trans = imagecolorallocatealpha($scaled, 0, 0, 0, 127);
-        imagefilledrectangle($scaled, 0, 0, $newW, $newH, $trans);
-        imagecopyresampled($scaled, $layer, 0, 0, 0, 0, $newW, $newH, $layerW, $layerH);
-        imagedestroy($layer);
-        $layer = $scaled;
+        if ($scaled) {
+            imagealphablending($scaled, false);
+            imagesavealpha($scaled, true);
+            $trans = imagecolorallocatealpha($scaled, 0, 0, 0, 127);
+            imagefilledrectangle($scaled, 0, 0, $newW, $newH, $trans);
+            imagecopyresampled($scaled, $layer, 0, 0, 0, 0, $newW, $newH, $layerW, $layerH);
+            imagedestroy($layer);
+            $layer = $scaled;
+        }
     }
 
     // 旋转 -30°（GD 正角度为逆时针，视觉上文字向右上倾斜，等同 CSS rotate(-30deg)）
@@ -844,15 +690,14 @@ function applyUploadWatermark(string $path, string $mime): ?int
     $rotated = imagerotate($layer, 30, $rotBg);
     imagedestroy($layer);
     if (!$rotated) {
-        imagedestroy($dst);
-        return null;
+        return false;
     }
     imagealphablending($rotated, false);
     imagesavealpha($rotated, true);
     $wmW = imagesx($rotated);
     $wmH = imagesy($rotated);
 
-    // 兜底：旋转后的水印外接框仍超出画布时等比缩小，避免复制时被裁切导致文字显示不全
+    // 兜底：旋转后的水印外接框仍超出画布时等比缩小，避免复制时被裁切
     $maxW = max(1, $dstW - 40);
     $maxH = max(1, $dstH - 40);
     if ($wmW > $maxW || $wmH > $maxH) {
@@ -884,26 +729,137 @@ function applyUploadWatermark(string $path, string $mime): ?int
         $y = max(0, $dstH - $wmH - 20);
     }
 
-    compositeWatermarkLayer($dst, $rotated, $x, $y, $mime === 'image/png');
+    compositeWatermarkLayer($dst, $rotated, $x, $y, in_array($mime, ['image/png', 'image/webp'], true));
     imagedestroy($rotated);
+    return true;
+}
+
+/**
+ * 单遍图片后处理管道：解码一次 → EXIF 方向矫正 → 长边限宽缩放 → 叠加水印 → 编码写回一次。
+ *
+ * 相比旧版“缩放落盘 + 水印再解码再落盘”，避免了 JPEG 二次有损压缩并减半内存与 CPU 消耗。
+ * 无需任何处理时直接返回 null，保留原始文件字节不变。
+ *
+ * @param array{type:string,text:string,image:string} $watermarkConfig
+ */
+function processUploadedImage(string $path, string $mime, int $maxEdge, array $watermarkConfig): ?int
+{
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) {
+        return null;
+    }
+    if (!function_exists('imagecreatetruecolor') || !is_file($path)) {
+        return null;
+    }
+
+    $info = @getimagesize($path);
+    if (!$info || !isset($info[0], $info[1])) {
+        return null;
+    }
+    $width = (int)$info[0];
+    $height = (int)$info[1];
+    $orientation = ($mime === 'image/jpeg') ? jpegExifOrientation($path) : 1;
+    $needsResize = max($width, $height) > $maxEdge;
+    $wantsWatermark = (
+        ($watermarkConfig['type'] === 'text' && $watermarkConfig['text'] !== '') ||
+        ($watermarkConfig['type'] === 'image' && watermarkImageAbsolutePath($watermarkConfig['image']) !== null)
+    );
+
+    if (!$needsResize && $orientation === 1 && !$wantsWatermark) {
+        return null;
+    }
 
     switch ($mime) {
         case 'image/jpeg':
-            $ok = imagejpeg($dst, $path, 88);
+            $img = @imagecreatefromjpeg($path);
             break;
         case 'image/png':
-            imagealphablending($dst, false);
-            imagesavealpha($dst, true);
-            $ok = imagepng($dst, $path, 6);
+            $img = @imagecreatefrompng($path);
+            break;
+        case 'image/webp':
+            $img = @imagecreatefromwebp($path);
             break;
         default:
-            $ok = imagewebp($dst, $path, 88);
+            return null;
+    }
+    if (!$img) {
+        return null;
+    }
+
+    $hasAlpha = in_array($mime, ['image/png', 'image/webp'], true);
+    if (!imageistruecolor($img)) {
+        imagepalettetotruecolor($img);
+    }
+
+    // 1. EXIF 方向矫正（重写会剥离 EXIF，必须先矫正像素方向）
+    if ($orientation !== 1) {
+        $img = applyImageOrientation($img, $orientation, $hasAlpha);
+    }
+
+    // 2. 长边限宽等比缩放
+    $curW = imagesx($img);
+    $curH = imagesy($img);
+    $longEdge = max($curW, $curH);
+    $modified = ($orientation !== 1);
+
+    if ($longEdge > $maxEdge) {
+        $ratio = $maxEdge / $longEdge;
+        $newW = max(1, (int)round($curW * $ratio));
+        $newH = max(1, (int)round($curH * $ratio));
+        $scaled = imagecreatetruecolor($newW, $newH);
+        if ($scaled) {
+            if ($hasAlpha) {
+                imagealphablending($scaled, false);
+                imagesavealpha($scaled, true);
+                $transparent = imagecolorallocatealpha($scaled, 0, 0, 0, 127);
+                imagefilledrectangle($scaled, 0, 0, $newW, $newH, $transparent);
+            } else {
+                imagealphablending($scaled, true);
+            }
+            imagecopyresampled($scaled, $img, 0, 0, 0, 0, $newW, $newH, $curW, $curH);
+            imagedestroy($img);
+            $img = $scaled;
+            $modified = true;
+        }
+    }
+
+    // 3. 叠加水印（配置关闭或资源不可用时静默跳过）
+    if ($wantsWatermark && overlayWatermarkOnImage($img, $mime, $watermarkConfig)) {
+        $modified = true;
+    }
+
+    if (!$modified) {
+        imagedestroy($img);
+        return null;
+    }
+
+    // 4. 仅编码写回一次
+    switch ($mime) {
+        case 'image/jpeg':
+            $ok = imagejpeg($img, $path, 88);
+            break;
+        case 'image/png':
+            imagealphablending($img, false);
+            imagesavealpha($img, true);
+            $ok = imagepng($img, $path, 6);
+            break;
+        default:
+            imagealphablending($img, false);
+            imagesavealpha($img, true);
+            $ok = imagewebp($img, $path, 88);
             break;
     }
-    imagedestroy($dst);
+    imagedestroy($img);
 
     clearstatcache(true, $path);
     return !empty($ok) && is_file($path) ? (int)filesize($path) : null;
+}
+
+/**
+ * 兼容入口：仅叠加水印（委托给单遍管线，maxEdge 传 PHP_INT_MAX 跳过缩放）。
+ */
+function applyUploadWatermark(string $path, string $mime): ?int
+{
+    return processUploadedImage($path, $mime, PHP_INT_MAX, uploadWatermarkConfig());
 }
 
 /**
@@ -938,6 +894,7 @@ function storeUploadedFiles(array $validated, ?int $userId): array
     }
 
     $maxEdge = null;
+    $watermarkConfig = null;
     $saved = [];
     foreach ($validated as $item) {
         $filename = date('d') . '-' . bin2hex(random_bytes(8)) . '.' . $item['ext'];
@@ -954,14 +911,13 @@ function storeUploadedFiles(array $validated, ?int $userId): array
             if ($maxEdge === null) {
                 $maxEdge = uploadMaxImageEdge();
             }
-            $resizedSize = resizeUploadedImageIfNeeded($absolutePath, $item['mime'], $maxEdge);
-            if ($resizedSize !== null) {
-                $size = $resizedSize;
+            if ($watermarkConfig === null) {
+                $watermarkConfig = uploadWatermarkConfig();
             }
-            // 叠加水印（配置关闭时静默跳过），并以处理后的实际大小落库
-            $watermarkedSize = applyUploadWatermark($absolutePath, $item['mime']);
-            if ($watermarkedSize !== null) {
-                $size = $watermarkedSize;
+            // 单遍完成 EXIF 矫正 + 长边缩放 + 水印合成，避免 JPEG 二次压缩并减少 DB 查询
+            $processedSize = processUploadedImage($absolutePath, $item['mime'], $maxEdge, $watermarkConfig);
+            if ($processedSize !== null) {
+                $size = $processedSize;
             }
         }
 

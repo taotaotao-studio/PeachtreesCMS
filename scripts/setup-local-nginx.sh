@@ -2,7 +2,7 @@
 # PeachtreesCMS 本地测试环境：Nginx + PHP 上传限制与目录权限一键配置
 #
 # 用法（在【你自己的本地终端】执行，本脚本需要 root 权限）：
-#   sudo bash /home/lintao/work/PeachtreesCMS/scripts/setup-local-nginx.sh
+#   sudo bash scripts/setup-local-nginx.sh
 #
 # 作用：
 #   1. 备份并更新 /etc/nginx/conf.d/default.conf（client_max_body_size 50m + 安全规则）
@@ -15,7 +15,10 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NGINX_CONF="/etc/nginx/conf.d/default.conf"
 PHP_INI="/usr/local/php83/etc/php.ini"
-UPLOAD_DIR="/var/www/html/content/uploads"
+CONTENT_DIR="/var/www/html/content"
+UPLOAD_DIR="${CONTENT_DIR}/uploads"
+WATERMARK_DIR="${CONTENT_DIR}/watermark"
+OWNER="${SUDO_USER:-www-data}"
 TS="$(date +%Y%m%d-%H%M%S)"
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -42,17 +45,14 @@ set_ini upload_max_filesize 32M
 set_ini post_max_size 40M
 set_ini max_file_uploads 20
 
-echo "==> 3/4 修复上传目录权限（含已存在的 YYYY/MM 子目录）"
-mkdir -p "$UPLOAD_DIR"
-# PHP-FPM 实际以 www-data:www-data 运行（见 www.conf 与 posix_geteuid()）；
-# 属组设为 www-data + setgid，确保运行时用户与 lintao 均可写，且新建子目录继承属组。
-chown -R lintao:www-data "$UPLOAD_DIR"
-chmod 2775 /var/www/html/content
-# 关键：必须递归处理子目录，否则 PHP-FPM 无法写入已存在的 YYYY/MM 目录
-find "$UPLOAD_DIR" -type d -exec chmod 2775 {} +
-find "$UPLOAD_DIR" -type f -exec chmod 664 {} +
-# 兼容以 nobody 运行的环境：目录开放 world-writable（本地测试环境）
-find "$UPLOAD_DIR" -type d -exec chmod a+rwx {} +
+echo "==> 3/4 修复内容目录权限（含已存在的 uploads/YYYY/MM 与 watermark 目录）"
+mkdir -p "$UPLOAD_DIR" "$WATERMARK_DIR"
+# PHP-FPM 以 www-data:www-data 运行；属组设为 www-data + setgid（2775），
+# 确保当前用户与 PHP-FPM 均可写，且新建子目录自动继承 www-data 属组，无需开放 777。
+chown -R "${OWNER}:www-data" "$UPLOAD_DIR" "$WATERMARK_DIR"
+chmod 2775 "$CONTENT_DIR"
+find "$UPLOAD_DIR" "$WATERMARK_DIR" -type d -exec chmod 2775 {} +
+find "$UPLOAD_DIR" "$WATERMARK_DIR" -type f -exec chmod 664 {} +
 
 echo "==> 4/4 重载服务"
 service nginx reload

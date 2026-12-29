@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { mediaAPI, optionsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
-import { uploadUrl } from '../../utils/path'
+import { publicUrl, uploadUrl } from '../../utils/path'
 import { toast } from '../../utils/toast'
 
 function formatSize(bytes) {
@@ -338,27 +338,30 @@ export default function Media() {
                 />
               </label>
               {watermarkImage && (
-                <img
-                  src={uploadUrl(watermarkImage) + '?t=' + watermarkPreviewTs}
-                  alt="watermark"
-                  style={{ maxHeight: '48px', maxWidth: '160px', objectFit: 'contain' }}
-                />
+                <div
+                  className="d-inline-flex align-items-center justify-content-center rounded"
+                  style={{ background: '#27272a', padding: '6px 10px' }}
+                >
+                  <img
+                    src={publicUrl(watermarkImage) + '?t=' + watermarkPreviewTs}
+                    alt="watermark"
+                    style={{ maxHeight: '44px', maxWidth: '160px', objectFit: 'contain' }}
+                  />
+                </div>
               )}
               <span className="text-muted small">{lang('watermarkImageHint')}</span>
             </div>
           )}
 
-          {watermarkType !== 'none' && (
-            <button
-              type="button"
-              className="btn btn-outline-primary btn-sm"
-              onClick={handleSaveWatermark}
-              disabled={savingWatermark}
-            >
-              <i className="bi bi-check-lg me-1"></i>
-              {savingWatermark ? lang('saving') : lang('save')}
-            </button>
-          )}
+          <button
+            type="button"
+            className="btn btn-outline-primary btn-sm"
+            onClick={handleSaveWatermark}
+            disabled={savingWatermark}
+          >
+            <i className="bi bi-check-lg me-1"></i>
+            {savingWatermark ? lang('saving') : lang('save')}
+          </button>
         </div>
       </div>
 

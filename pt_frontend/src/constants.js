@@ -12,5 +12,5 @@
  * content/patterns/… 站点相对路径，常量见 pt_api/config.php 的 *_REL_PREFIX）。
  */
 export const CONTENT_BASE = 'content'
-export const STATIC_SUBDIRS = ['uploads', 'themes', 'patterns']
+export const STATIC_SUBDIRS = ['uploads', 'themes', 'patterns', 'watermark']
 export const STATIC_DIRS = STATIC_SUBDIRS.map((dir) => `${CONTENT_BASE}/${dir}`)

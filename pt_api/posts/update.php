@@ -13,32 +13,37 @@ require_once __DIR__ . '/../post_types.php';
 
 // Only accept PUT and POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    error('Method not allowed', 405);
+    error('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
 }
 
-// Verify authentication
-$currentUser = requireAuth();
+// Verify authentication (Bearer tokens require posts:write scope)
+$currentUser = requireAuth('posts:write');
 
-// Get request parameters
-$input = getJsonInput();
+// Get request parameters (true PATCH semantics: omitted fields preserve existing DB values)
+$input = getJsonInput() ?: [];
 $id = intval($input['id'] ?? 0);
-$title = trim($input['title'] ?? '');
-$tag = trim($input['tag'] ?? '');
-$postType = trim($input['post_type'] ?? 'normal');
-$summary = trim($input['summary'] ?? '');
+$hasTitle = array_key_exists('title', $input);
+$title = $hasTitle ? trim((string)$input['title']) : '';
+$tag = trim((string)($input['tag'] ?? ''));
+$postType = trim((string)($input['post_type'] ?? 'normal'));
+$summary = trim((string)($input['summary'] ?? ''));
 $coverMedia = $input['cover_media'] ?? [];
-$pageStyle = isset($input['page_style']) ? trim($input['page_style']) : null;
-$content = $input['content'] ?? '';
+$hasPageStyle = array_key_exists('page_style', $input);
+$pageStyle = $hasPageStyle ? trim((string)$input['page_style']) : null;
+$hasContent = array_key_exists('content', $input);
+$content = $hasContent ? (string)$input['content'] : '';
 $allowComments = isset($input['allow_comments']) ? intval($input['allow_comments']) : null;
+$hasActive = array_key_exists('active', $input);
+$requestedActive = $hasActive ? intval($input['active']) : null;
 
 // scheduled publish: accept created_at
 $createdAt = null;
 $isFuture = false;
 if (array_key_exists('created_at', $input)) {
-    $createdAt = trim($input['created_at'] ?? '');
+    $createdAt = trim((string)($input['created_at'] ?? ''));
     if ($createdAt !== '') {
         if (!preg_match('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/', $createdAt)) {
-            error('Invalid date format, expected YYYY-MM-DD HH:MM:SS');
+            error('Invalid date format, expected YYYY-MM-DD HH:MM:SS', 400, 'VALIDATION_ERROR');
         }
         $isFuture = strtotime($createdAt) > time();
     }
@@ -47,7 +52,7 @@ if (array_key_exists('created_at', $input)) {
 // Handle slug - if not provided or empty string, set to null (use ID as URL)
 $slug = null;
 if (array_key_exists('slug', $input)) {
-    $slug = trim($input['slug']);
+    $slug = trim((string)$input['slug']);
     if ($slug === '') {
         $slug = null;
     }
@@ -55,19 +60,23 @@ if (array_key_exists('slug', $input)) {
 
 // Validate input (no database connection needed)
 if ($id <= 0) {
-    error('Invalid post ID');
+    error('Invalid post ID', 400, 'VALIDATION_ERROR');
 }
 
 if (array_key_exists('post_type', $input) && !in_array($postType, PT_POST_TYPES, true)) {
-    error('Invalid post type');
+    error('Invalid post type', 400, 'VALIDATION_ERROR');
 }
 
 if ($allowComments !== null && !in_array($allowComments, [0, 1])) {
-    error('Invalid comment switch value');
+    error('Invalid comment switch value', 400, 'VALIDATION_ERROR');
+}
+
+if ($hasActive && !in_array($requestedActive, [0, 1], true)) {
+    error('Invalid active value (expected 0 or 1)', 400, 'VALIDATION_ERROR');
 }
 
 if (!is_array($coverMedia)) {
-    error('Invalid cover media format');
+    error('Invalid cover media format', 400, 'VALIDATION_ERROR');
 }
 
 try {
@@ -78,18 +87,18 @@ try {
     if ($slug !== null && $slug !== '') {
         // Check slug format: only allow letters, numbers, hyphens and underscores
         if (!preg_match('/^[a-zA-Z0-9_-]+$/', $slug)) {
-            error('URL slug can only contain letters, numbers, hyphens and underscores');
+            error('URL slug can only contain letters, numbers, hyphens and underscores', 400, 'VALIDATION_ERROR');
         }
         // Check if slug is already used by another post
         $slugCheckStmt = $pdo->prepare("SELECT id FROM pt_posts WHERE slug = ? AND id != ?");
         $slugCheckStmt->execute([$slug, $id]);
         if ($slugCheckStmt->fetch()) {
-            error('URL slug already exists');
+            error('URL slug already exists', 409, 'SLUG_CONFLICT');
         }
     }
 
-    // Check if post exists
-    $checkStmt = $pdo->prepare("SELECT id, user_id, tag, post_type, slug, summary, cover_media, allow_comments, created_at FROM pt_posts WHERE id = ?");
+    // Check if post exists (fetch all patchable columns so omitted fields stay intact)
+    $checkStmt = $pdo->prepare("SELECT id, user_id, tag, post_type, page_style, title, slug, summary, cover_media, content, allow_comments, active, created_at FROM pt_posts WHERE id = ?");
     $checkStmt->execute([$id]);
     $oldPost = $checkStmt->fetch();
 
@@ -106,9 +115,20 @@ try {
 
     $oldTag = $oldPost['tag'];
 
-    // Handle default values
+    // Preserve omitted fields (true PATCH semantics — safe for Agent/MCP partial updates)
     if (!array_key_exists('post_type', $input)) {
         $postType = $oldPost['post_type'];
+    }
+    if (!$hasTitle) {
+        $title = (string)($oldPost['title'] ?? '');
+    }
+    if (!$hasContent) {
+        $content = (string)($oldPost['content'] ?? '');
+    }
+    if (!$hasPageStyle) {
+        $pageStyle = $oldPost['page_style'];
+    } elseif ($pageStyle === '') {
+        $pageStyle = null;
     }
 
     if (!array_key_exists('tag', $input)) {
@@ -123,24 +143,24 @@ try {
         $tagStmt->execute([$tagValue]);
         $tagRow = $tagStmt->fetch();
         if (!$tagRow) {
-            error('Selected category does not exist');
+            error('Selected category does not exist', 400, 'TAG_NOT_FOUND');
         }
         $tagDisplayMode = $tagRow['display_mode'] ?? 'list';
         if ($postType === 'works' && $tagDisplayMode !== 'works') {
-            error('Works post must belong to a works category');
+            error('Works post must belong to a works category', 400, 'TAG_MODE_MISMATCH');
         }
         if ($postType !== 'works' && $tagDisplayMode === 'works') {
-            error('This category only accepts works posts');
+            error('This category only accepts works posts', 400, 'TAG_MODE_MISMATCH');
         }
     }
 
     if ($postType === 'tweet') {
         $title = '';
         if (!hasPostContent($content)) {
-            error('Tweet content cannot be empty');
+            error('Tweet content cannot be empty', 400, 'VALIDATION_ERROR');
         }
     } elseif (empty($title)) {
-        error('Post title cannot be empty');
+        error('Post title cannot be empty', 400, 'VALIDATION_ERROR');
     }
 
     if ($allowComments === null) {
@@ -161,30 +181,32 @@ try {
     if (($postType === 'big-picture' || $postType === 'works') && count($coverMedia) === 0) {
         error($postType === 'works'
             ? 'Work post requires at least one media file'
-            : 'Big-picture post requires at least one cover media file');
+            : 'Big-picture post requires at least one cover media file', 400, 'VALIDATION_ERROR');
     }
 
     // Handle final slug value
     if (!array_key_exists('slug', $input)) {
-        // Slug field not provided, keep original value
         $slug = $oldPost['slug'];
     } elseif ($slug === '' || $slug === null) {
-        // Empty value provided, user wants to clear slug
         $slug = null;
     } elseif ($slug === $oldPost['slug']) {
-        // Slug value unchanged, keep original value
         $slug = $oldPost['slug'];
     }
-    // Otherwise, user set a new slug value, use the new value
 
-    // Update post — include created_at and active for scheduled publishing
-    $active = $isFuture ? 0 : 1;
+    // Update post — preserve existing active state unless explicitly changed or scheduled for the future
+    if ($isFuture) {
+        $active = 0;
+    } elseif ($hasActive) {
+        $active = $requestedActive;
+    } else {
+        $active = (int)$oldPost['active'];
+    }
     $sql = "UPDATE pt_posts SET tag = ?, post_type = ?, page_style = ?, title = ?, slug = ?, summary = ?, cover_media = ?, content = ?, allow_comments = ?, active = ?, created_at = ?, updated_at = NOW() WHERE id = ?";
     $stmt = $pdo->prepare($sql);
     $stmt->execute([
         $tagValue,
         $postType,
-        $pageStyle !== null ? $pageStyle : null,
+        $pageStyle,
         $title,
         $slug,
         $summary,
@@ -192,7 +214,7 @@ try {
         $content,
         $allowComments,
         $active,
-        $createdAt !== null ? $createdAt : $oldPost['created_at'],
+        ($createdAt !== null && $createdAt !== '') ? $createdAt : $oldPost['created_at'],
         $id
     ]);
 
@@ -207,7 +229,9 @@ try {
     }
 
     success([
-        'id' => $id
+        'id'     => $id,
+        'slug'   => $slug,
+        'active' => $active,
     ], 'Post updated successfully');
 
 } catch (PDOException $e) {

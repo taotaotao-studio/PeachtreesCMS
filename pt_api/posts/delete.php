@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'DELETE' && $_SERVER['REQUEST_METHOD'] !== 'P
     error('Method not allowed', 405);
 }
 
-// Verify authentication
-$currentUser = requireAuth();
+// Verify authentication (Bearer tokens require explicit posts:delete scope)
+$currentUser = requireAuth('posts:delete');
 
 // Get request parameters
 $input = getJsonInput();

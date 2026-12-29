@@ -16,10 +16,13 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     error('Method not allowed', 405);
 }
 
-// Support both session auth and mail token auth
+// Support session auth, Bearer API token (requires media:write), and mail token auth
 $authenticated = false;
 $user = getCurrentUser();
 if ($user) {
+    if (isTokenAuth() && !hasScope('media:write')) {
+        forbidden('API token missing required scope: media:write', 'INSUFFICIENT_SCOPE');
+    }
     $authenticated = true;
 } else {
     // Fallback: token-based auth for mail handler (only when plugin is enabled)

@@ -38,7 +38,7 @@ if ($origin !== '' && in_array($origin, $allowedOrigins, true)) {
 header('Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS');
 
 // Allowed request headers
-header('Access-Control-Allow-Headers: Content-Type, X-Requested-With');
+header('Access-Control-Allow-Headers: Content-Type, X-Requested-With, Authorization');
 
 // Allow credentials (cookies)
 header('Access-Control-Allow-Credentials: true');

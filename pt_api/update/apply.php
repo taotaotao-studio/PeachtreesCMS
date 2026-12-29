@@ -353,7 +353,7 @@ try {
         $extractDir,
         $extractDir,
         $projectRoot,
-        ['content/uploads', 'pt_api/sessions', 'pt_api/.env', 'pt_api/.env.local', 'pt_api/.installed'],
+        ['content/uploads', 'content/watermark', 'pt_api/sessions', 'pt_api/.env', 'pt_api/.env.local', 'pt_api/.installed'],
         ['content/themes', 'content/patterns'],
         $errors
     );

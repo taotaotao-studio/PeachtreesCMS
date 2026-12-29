@@ -34,8 +34,9 @@ $mineOnly = isset($_GET['mine']) && $_GET['mine'] === '1';
 // only published posts. Non-admin authors see only their own inactive posts.
 require_once __DIR__ . '/../auth.php';
 $requestUser = getCurrentUser();
-$showInactive = isset($_GET['showInactive']) && $_GET['showInactive'] === 'true' && $requestUser !== null;
-$mineOnly = $mineOnly && $requestUser !== null;
+$canReadPrivate = $requestUser !== null && hasScope('posts:read');
+$showInactive = isset($_GET['showInactive']) && $_GET['showInactive'] === 'true' && $canReadPrivate;
+$mineOnly = $mineOnly && $canReadPrivate;
 
 try {
     $pdo = getDB();

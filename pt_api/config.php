@@ -77,11 +77,15 @@ define('THEME_DIR', $themeDir);
 $styleDir = ptResolveContentDir($_ENV['STYLE_DIR'] ?? '', CONTENT_DIR . '/patterns');
 define('STYLE_DIR', $styleDir);
 
+$watermarkDir = ptResolveContentDir($_ENV['WATERMARK_DIR'] ?? '', CONTENT_DIR . '/watermark');
+define('WATERMARK_DIR', $watermarkDir);
+
 // Site-relative path prefixes returned by backend APIs — the single source of
 // truth for the path contract with the frontend (pt_frontend/src/utils/path.js).
 define('UPLOAD_REL_PREFIX', 'content/uploads');
 define('THEMES_REL_PREFIX', 'content/themes');
 define('PATTERNS_REL_PREFIX', 'content/patterns');
+define('WATERMARK_REL_PREFIX', 'content/watermark');
 
 // CMS version (shown in the admin panel; the updater compares it against the
 // latest GitHub release tag)

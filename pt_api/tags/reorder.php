@@ -16,7 +16,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' && $_SERVER['REQUEST_METHOD'] !== 'PUT
     error('Method not allowed', 405);
 }
 
-requireAdmin();
+requireAdmin('tags:write');
 
 $input = getJsonInput();
 $ids = $input['ids'] ?? null;

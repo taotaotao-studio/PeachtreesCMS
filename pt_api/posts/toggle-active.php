@@ -12,19 +12,25 @@ require_once __DIR__ . '/../auth.php';
 
 // Only accept PUT and POST requests
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    error('Method not allowed', 405);
+    error('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
 }
 
-// Verify authentication
-$currentUser = requireAuth();
+// Verify authentication (Bearer tokens require posts:write scope)
+$currentUser = requireAuth('posts:write');
 
 // Get request parameters
-$input = getJsonInput();
+$input = getJsonInput() ?: [];
 $id = intval($input['id'] ?? 0);
+$hasExplicitActive = array_key_exists('active', $input);
+$explicitActive = $hasExplicitActive ? intval($input['active']) : null;
 
 // Validate input
 if ($id <= 0) {
-    error('Invalid post ID');
+    error('Invalid post ID', 400, 'VALIDATION_ERROR');
+}
+
+if ($hasExplicitActive && !in_array($explicitActive, [0, 1], true)) {
+    error('Invalid active value (expected 0 or 1)', 400, 'VALIDATION_ERROR');
 }
 
 try {
@@ -46,8 +52,8 @@ try {
         }
     }
 
-    // Toggle active status
-    $newActive = $post['active'] == 1 ? 0 : 1;
+    // Idempotent explicit target when `active` is passed; otherwise toggle for legacy callers
+    $newActive = $hasExplicitActive ? $explicitActive : ($post['active'] == 1 ? 0 : 1);
     
     // Update post status
     $sql = "UPDATE pt_posts SET active = ?, updated_at = NOW() WHERE id = ?";

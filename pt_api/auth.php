@@ -10,44 +10,86 @@
  */
 
 require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/tokens.php';
 
 /**
- * Resolve the current user from the session, consulting the database.
+ * Per-request authentication context (populated by getCurrentUser()).
  *
- * Rules (fail-closed — the DB is authoritative for identity AND role):
- *   1. No `uid` in the session           -> null (not logged in).
- *   2. Database row found                -> return the DB values and sync the
- *                                           session identity keys
- *                                           (`uid`/`user`/`role`) so a rename
- *                                           or a role change takes effect on
- *                                           the very next request.
- *   3. Query OK but no such row         -> clear the identity keys and return
- *                                           null (e.g. the user was deleted).
- *   4. Query throws (DB unavailable)    -> log and return null. The session
- *                                           role is never used as a fallback.
+ * @return array{method:string,scopes:string[],token:array|null,bearer_present:bool}
+ */
+function &_ptAuthState(): array {
+    static $state = [
+        'loaded'         => false,
+        'cached_uid'     => null,
+        'user'           => null,
+        'method'         => 'none',
+        'scopes'         => [],
+        'token'          => null,
+        'bearer_present' => false,
+    ];
+    return $state;
+}
+
+/**
+ * Resolve the current user from Bearer API Token (preferred when header is present)
+ * or PHP Session, consulting the database as the SINGLE authority (fail-closed).
  *
- * Session keys are fixed: `uid` / `user` / `role` (see `auth/login.php`).
+ * Rules:
+ *   1. Authorization: Bearer <token> present -> validate exclusively against
+ *      `pt_api_tokens` + `pt_users` (never fall back to a session cookie on bad token).
+ *   2. Otherwise, check `$_SESSION['uid']` against `pt_users` (syncing session keys).
+ *   3. Database error -> fail closed and return null.
  *
  * @return array|null User info `{id, username, nickname, email, role}` or null.
  */
 function getCurrentUser(bool $forceRefresh = false): ?array {
-    static $cachedUid = null;
-    static $cachedLoaded = false;
-    static $cachedUser = null;
+    $state = &_ptAuthState();
 
+    // 1. Check Bearer token first (stateless Agent / MCP clients)
+    $bearer = extractBearerToken();
+    if ($bearer !== null) {
+        if (!$forceRefresh && $state['loaded'] && $state['bearer_present']) {
+            return $state['user'];
+        }
+        $state['loaded'] = true;
+        $state['bearer_present'] = true;
+        $state['cached_uid'] = null;
+        $state['user'] = null;
+        $state['method'] = 'none';
+        $state['scopes'] = [];
+        $state['token'] = null;
+
+        try {
+            $pdo = getDB();
+            $auth = authenticateBearerToken($pdo, $bearer);
+            if ($auth !== null) {
+                $state['user'] = $auth['user'];
+                $state['method'] = 'token';
+                $state['scopes'] = $auth['token']['scopes'];
+                $state['token'] = $auth['token'];
+                return $auth['user'];
+            }
+        } catch (Throwable $e) {
+            error_log('[auth] Bearer token DB failure: ' . $e->getMessage());
+        }
+        return null;
+    }
+
+    // 2. Fall back to browser PHP Session
     if (!isset($_SESSION['uid'])) {
-        $cachedUid = null;
-        $cachedLoaded = false;
-        $cachedUser = null;
+        $state['loaded'] = true;
+        $state['bearer_present'] = false;
+        $state['cached_uid'] = null;
+        $state['user'] = null;
+        $state['method'] = 'none';
+        $state['scopes'] = [];
+        $state['token'] = null;
         return null;
     }
 
     $uid = (int)$_SESSION['uid'];
-    // Per-request in-memory memoization: avoids hitting pt_users twice when
-    // requireAuth() and isAdmin() run in the same request, while preserving
-    // fail-closed DB authority across requests (never trusts session role).
-    if (!$forceRefresh && $cachedLoaded && $cachedUid === $uid) {
-        return $cachedUser;
+    if (!$forceRefresh && $state['loaded'] && !$state['bearer_present'] && $state['cached_uid'] === $uid) {
+        return $state['user'];
     }
 
     try {
@@ -56,53 +98,114 @@ function getCurrentUser(bool $forceRefresh = false): ?array {
         $stmt->execute([$uid]);
         $user = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($user) {
-            // Database is authoritative: keep the session identity keys in sync
-            // so a username or role change applies on the next request.
             $_SESSION['uid'] = $user['id'];
             $_SESSION['user'] = $user['username'];
             $_SESSION['role'] = (int)($user['role'] ?? 2);
             $resolved = [
-                'id' => (int)$user['id'],
+                'id'       => (int)$user['id'],
                 'username' => $user['username'],
                 'nickname' => $user['nickname'] ?: $user['username'],
-                'email' => $user['email'],
-                'role' => (int)($user['role'] ?? 2)
+                'email'    => $user['email'],
+                'role'     => (int)($user['role'] ?? 2),
             ];
-            $cachedUid = $uid;
-            $cachedLoaded = true;
-            $cachedUser = $resolved;
+            $state['loaded'] = true;
+            $state['bearer_present'] = false;
+            $state['cached_uid'] = $uid;
+            $state['user'] = $resolved;
+            $state['method'] = 'session';
+            $state['scopes'] = PT_API_SCOPES;
+            $state['token'] = null;
             return $resolved;
         }
 
-        // Query succeeded but there is no such user -> treat as logged out.
-        // Clear ONLY the identity keys (the session may still hold other data,
-        // e.g. `captcha`, so it must not be destroyed wholesale).
         unset($_SESSION['uid'], $_SESSION['user'], $_SESSION['role']);
-        $cachedUid = null;
-        $cachedLoaded = false;
-        $cachedUser = null;
+        $state['loaded'] = true;
+        $state['bearer_present'] = false;
+        $state['cached_uid'] = null;
+        $state['user'] = null;
+        $state['method'] = 'none';
+        $state['scopes'] = [];
+        $state['token'] = null;
         return null;
     } catch (Throwable $e) {
-        // Database unavailable -> fail closed. Never trust the session role.
         error_log('[auth] getCurrentUser DB failure: ' . $e->getMessage());
-        $cachedUid = null;
-        $cachedLoaded = false;
-        $cachedUser = null;
+        $state['loaded'] = false;
+        $state['cached_uid'] = null;
+        $state['user'] = null;
+        $state['method'] = 'none';
+        $state['scopes'] = [];
+        $state['token'] = null;
         return null;
     }
 }
 
 /**
- * Require user to be logged in
- * Returns 401 error if not logged in
+ * Return current authentication context `{method, scopes, token}`.
+ */
+function getAuthContext(): array {
+    getCurrentUser();
+    $state = &_ptAuthState();
+    return [
+        'method' => $state['method'],
+        'scopes' => $state['scopes'],
+        'token'  => $state['token'],
+    ];
+}
+
+/**
+ * True when the current request authenticated via Bearer API token.
+ */
+function isTokenAuth(): bool {
+    return getAuthContext()['method'] === 'token';
+}
+
+/**
+ * Check whether the current authenticated caller has the given scope.
+ * Browser sessions implicitly hold all scopes; API tokens are restricted to their granted scopes.
+ */
+function hasScope(string $scope): bool {
+    $ctx = getAuthContext();
+    if ($ctx['method'] === 'session') {
+        return true;
+    }
+    if ($ctx['method'] === 'token') {
+        return in_array($scope, $ctx['scopes'], true);
+    }
+    return false;
+}
+
+/**
+ * Require user to be logged in.
+ *
+ * Fail-closed for API tokens:
+ *   - If $requiredScope is NULL, Bearer API tokens are REJECTED (session-only endpoint).
+ *   - If $requiredScope is specified, Bearer tokens must carry that scope.
+ *
+ * @param string|null $requiredScope Scope required when authenticating with a Bearer token
  * @return array User info
  */
-function requireAuth(): array {
+function requireAuth(?string $requiredScope = null): array {
     $user = getCurrentUser();
+    $state = &_ptAuthState();
+
     if (!$user) {
         require_once __DIR__ . '/response.php';
-        unauthorized('Please login first');
+        if ($state['bearer_present']) {
+            unauthorized('Invalid, expired, or revoked API token', 'INVALID_TOKEN');
+        }
+        unauthorized('Please login first', 'UNAUTHORIZED');
     }
+
+    if ($state['method'] === 'token') {
+        require_once __DIR__ . '/response.php';
+        if ($requiredScope === null) {
+            forbidden('API tokens are not permitted on this endpoint', 'TOKEN_NOT_ALLOWED');
+        }
+        if (!in_array($requiredScope, $state['scopes'], true)) {
+            forbidden("API token missing required scope: {$requiredScope}", 'INSUFFICIENT_SCOPE');
+        }
+    }
+
     return $user;
 }
 
@@ -116,13 +219,13 @@ function isAdmin(): bool {
 }
 
 /**
- * Require admin privileges
- * Returns 403 error if not admin
+ * Require admin privileges (and scope if called with a Bearer token).
+ * Passing null for $requiredScope makes the endpoint session-only.
  */
-function requireAdmin(): void {
-    requireAuth();
+function requireAdmin(?string $requiredScope = null): void {
+    requireAuth($requiredScope);
     if (!isAdmin()) {
         require_once __DIR__ . '/response.php';
-        forbidden('Admin privileges required');
+        forbidden('Admin privileges required', 'FORBIDDEN');
     }
 }

@@ -69,12 +69,8 @@ function ToolbarButton({ onClick, active = false, label, icon, disabled = false 
 }
 
 export default function TiptapEditor({ value, onChange, onUploadImage, onUploadVideo, onUploadAudio }) {
-  const imageInputRef = useRef(null)
-  const videoInputRef = useRef(null)
-  const audioInputRef = useRef(null)
   const modalFileInputRef = useRef(null)
   const [isDraggingModal, setIsDraggingModal] = useState(false)
-  const [uploadingMedia, setUploadingMedia] = useState(false)
   const [showSource, setShowSource] = useState(false)
   const [sourceCode, setSourceCode] = useState(value || '')
   const [showMediaModal, setShowMediaModal] = useState(false)
@@ -172,30 +168,6 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
   // 必须放在所有 hooks 之后：immediatelyRender:false 时首帧 editor 为 null，
   // 若提前 return 会跳过后续 hook 导致 React #310（hook 数量不一致）
   if (!editor) return null
-
-  const handleImageSelect = () => {
-    imageInputRef.current?.click()
-  }
-
-  const handleUpload = async (event, onUpload, insertMedia) => {
-    const file = event.target.files?.[0]
-    event.target.value = ''
-    if (!file) return
-    if (!onUpload) return
-
-    setUploadingMedia(true)
-    try {
-      const mediaUrl = await onUpload(file)
-      if (mediaUrl) {
-        insertMedia(mediaUrl)
-      }
-    } catch (err) {
-      console.error('Failed to upload media:', err)
-      toast(err.message || lang('uploadFailed'), 'error')
-    } finally {
-      setUploadingMedia(false)
-    }
-  }
 
   const handleSetLink = () => {
     const previousUrl = editor.getAttributes('link').href || ''
@@ -372,19 +344,19 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
           icon="bi-image"
           label={lang('editorAddImage')}
           onClick={() => openMediaModal('image')}
-          disabled={uploadingMedia || !onUploadImage}
+          disabled={!onUploadImage}
         />
         <ToolbarButton
           icon="bi-film"
           label={lang('editorAddVideo')}
           onClick={() => openMediaModal('video')}
-          disabled={uploadingMedia || !onUploadVideo}
+          disabled={!onUploadVideo}
         />
         <ToolbarButton
           icon="bi-music-note-beamed"
           label={lang('editorAddAudio')}
           onClick={() => openMediaModal('audio')}
-          disabled={uploadingMedia || !onUploadAudio}
+          disabled={!onUploadAudio}
         />
         <ToolbarButton
           icon="bi-arrow-counterclockwise"

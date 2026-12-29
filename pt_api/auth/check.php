@@ -15,21 +15,30 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
 }
 
 $user = getCurrentUser();
+$authCtx = getAuthContext();
 
 // Installer presence — surfaced by the admin UI as a security banner
 // (install.php left on a production server is a re-install / overwrite risk)
 $installPhpExists = is_file(__DIR__ . '/../install.php');
 
 if ($user) {
-    success([
-        'loggedIn' => true,
-        'user' => $user,
-        'installPhpExists' => $installPhpExists
-    ]);
+    $payload = [
+        'loggedIn'         => true,
+        'user'             => $user,
+        'authMethod'       => $authCtx['method'],
+        'scopes'           => $authCtx['scopes'],
+        'installPhpExists' => $installPhpExists,
+    ];
+    if ($authCtx['token'] !== null) {
+        $payload['token'] = $authCtx['token'];
+    }
+    success($payload);
 } else {
     success([
-        'loggedIn' => false,
-        'user' => null,
-        'installPhpExists' => $installPhpExists
+        'loggedIn'         => false,
+        'user'             => null,
+        'authMethod'       => 'none',
+        'scopes'           => [],
+        'installPhpExists' => $installPhpExists,
     ]);
 }

@@ -31,7 +31,7 @@ try {
 
     // Get current post - use OR condition to match both id and slug
     if ($isNumericId) {
-        $sql = "SELECT p.id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
+        $sql = "SELECT p.id, p.user_id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
                 t.display_name, t.display_mode as tag_display_mode, t.page_style as tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
@@ -39,7 +39,7 @@ try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute([intval($identifier)]);
     } else {
-        $sql = "SELECT p.id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
+        $sql = "SELECT p.id, p.user_id, p.tag, p.post_type, p.page_style, p.title, p.slug, p.summary, p.cover_media, p.content, p.allow_comments, p.active, p.created_at, p.updated_at,
                 t.display_name, t.display_mode as tag_display_mode, t.page_style as tag_page_style
                 FROM pt_posts p
                 LEFT JOIN pt_tags t ON p.tag = t.tag
@@ -53,9 +53,12 @@ try {
         notFound('Post not found');
     }
 
-    // Administrator backend can view all posts (including unpublished ones)
-    $isAdmin = isAdmin();
-    if ($post['active'] != 1 && !$isAdmin) {
+    // Admin or post owner (with posts:read scope when using Bearer token) can view unpublished posts
+    $currentUser = getCurrentUser();
+    $canViewDraft = $currentUser !== null
+        && hasScope('posts:read')
+        && ((int)($currentUser['role'] ?? 2) === 1 || (int)$post['user_id'] === (int)$currentUser['id']);
+    if ($post['active'] != 1 && !$canViewDraft) {
         notFound('Post not found');
     }
 
