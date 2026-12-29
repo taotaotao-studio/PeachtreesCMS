@@ -384,7 +384,7 @@ export default function PostDetail() {
 
     return (
       <article className={`article-detail ${isWorks ? 'article-detail-works' : ''}`}>
-        {!isBigPicture && <h1 className="article-title">{post.title}</h1>}
+        {post.title && <h1 className="article-title">{post.title}</h1>}
         <div className="meta">
           <small>{lang('postDate')}: {post.created_at}</small>
           {post.updated_at !== post.created_at && (

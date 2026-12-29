@@ -48,6 +48,9 @@
 
 ## 问题修复
 
+- **大片文章（big-picture）详情页不显示文章标题**：
+  - `PostDetail/index.jsx` 原先用 `{!isBigPicture && <h1 className="article-title">{post.title}</h1>}` 显式跳过了大片文章的标题，导致封面下方只有日期与正文。
+  - 改为 `{post.title && <h1 className="article-title">{post.title}</h1>}`，大片文章正常显示标题，普通文章与作品文章保持不变。
 - **媒体库水印关闭无法保存 & PNG 预览 404**：
   - 修复 `Media.jsx` 选择“无（关闭水印）”时保存按钮被隐藏导致无法保存关闭的问题。
   - 修复图片水印预览错误调用 `uploadUrl()`（拼出 `content/uploads/content/watermark/watermark.png` 导致 404）的问题，改为 `publicUrl()` 并增加深色预览底框便于查看白色透明水印。
