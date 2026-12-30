@@ -21,6 +21,8 @@ if (!defined('PT_API_SCOPES')) {
         'media:write',
         'comments:read',
         'comments:moderate',
+        'settings:read',
+        'settings:write',
     ]);
 }
 
@@ -32,6 +34,44 @@ if (!defined('PT_API_DEFAULT_AGENT_SCOPES')) {
         'media:read',
         'media:write',
         'comments:read',
+        'settings:read',
+    ]);
+}
+
+if (!defined('PT_API_TOKEN_WRITABLE_OPTIONS')) {
+    /**
+     * Site option keys that a Bearer token with `settings:write` is allowed to modify.
+     * Sensitive/internal keys (mail_publish_secret, plugin_enabled_*, pt_version, schema_*)
+     * are strictly excluded and can only be managed by a browser session admin.
+     */
+    define('PT_API_TOKEN_WRITABLE_OPTIONS', [
+        'site_title',
+        'site_description',
+        'footer_text',
+        'default_lang',
+        'show_logo',
+        'show_rss',
+        'show_archives',
+        'show_friend_links',
+        'comments_enabled',
+        'nav_links',
+        'friend_links',
+        'max_image_edge',
+        'watermark_type',
+        'watermark_text',
+    ]);
+}
+
+if (!defined('PT_API_TOKEN_EXTRA_READABLE_OPTIONS')) {
+    /**
+     * Additional non-secret option keys readable by a Bearer token with `settings:read`
+     * (in addition to the public whitelist in options/index.php).
+     */
+    define('PT_API_TOKEN_EXTRA_READABLE_OPTIONS', [
+        'max_image_edge',
+        'watermark_type',
+        'watermark_text',
+        'watermark_image',
     ]);
 }
 

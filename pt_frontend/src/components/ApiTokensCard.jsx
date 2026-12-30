@@ -13,6 +13,8 @@ const FALLBACK_SCOPES = [
   'media:write',
   'comments:read',
   'comments:moderate',
+  'settings:read',
+  'settings:write',
 ]
 
 const FALLBACK_DEFAULT_SCOPES = [
@@ -22,6 +24,7 @@ const FALLBACK_DEFAULT_SCOPES = [
   'media:read',
   'media:write',
   'comments:read',
+  'settings:read',
 ]
 
 export default function ApiTokensCard() {

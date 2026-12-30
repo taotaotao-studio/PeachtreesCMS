@@ -12,16 +12,16 @@ require_once __DIR__ . '/../auth.php';
 require_once __DIR__ . '/_helpers.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'PUT' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
-    error('Method not allowed', 405);
+    error('Method not allowed', 405, 'METHOD_NOT_ALLOWED');
 }
 
-requireAdmin();
+requireAdmin('settings:write');
 
-$input = getJsonInput();
+$input = getJsonInput() ?: [];
 $slug = trim($input['slug'] ?? '');
 
 if ($slug === '' || !isValidThemeSlug($slug)) {
-    error('Invalid theme slug');
+    error('Invalid theme slug', 400, 'VALIDATION_ERROR');
 }
 
 try {

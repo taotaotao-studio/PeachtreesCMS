@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     error('Method not allowed', 405);
 }
 
-requireAdmin();
+requireAdmin('settings:read');
 
 try {
     $pdo = getDB();

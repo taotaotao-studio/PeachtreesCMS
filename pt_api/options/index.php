@@ -41,12 +41,17 @@ try {
         $options[$row['option_key']] = $row['option_value'];
     }
 
-    // Non-admin callers AND Bearer API tokens only see the public whitelist
+    // Non-admin callers AND Bearer API tokens only see whitelisted non-secret keys
     // (prevents API tokens from reading internal secrets such as mail_publish_secret)
     $user = getCurrentUser();
-    if (!$user || (int)($user['role'] ?? 2) !== 1 || isTokenAuth()) {
+    $isSessionAdmin = $user && (int)($user['role'] ?? 2) === 1 && !isTokenAuth();
+    if (!$isSessionAdmin) {
+        $allowedKeys = $publicKeys;
+        if ($user && (int)($user['role'] ?? 2) === 1 && isTokenAuth() && hasScope('settings:read')) {
+            $allowedKeys = array_merge($allowedKeys, PT_API_TOKEN_EXTRA_READABLE_OPTIONS);
+        }
         $filtered = [];
-        foreach ($publicKeys as $key) {
+        foreach ($allowedKeys as $key) {
             if (array_key_exists($key, $options)) {
                 $filtered[$key] = $options[$key];
             }

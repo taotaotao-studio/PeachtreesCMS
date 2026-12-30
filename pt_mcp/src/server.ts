@@ -1,10 +1,11 @@
 import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { z } from 'zod'
 import { PeachtreesApiError, PeachtreesClient } from './client.js'
-import { preparePostContent } from './markdown.js'
+import { preparePostContent, sanitizeHtml } from './markdown.js'
 
 const PostTypeSchema = z.enum(['normal', 'big-picture', 'tweet', 'works'])
 const ContentFormatSchema = z.enum(['markdown', 'html'])
+const SupportedLangSchema = z.enum(['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES'])
 const CoverMediaItemSchema = z.union([
   z.string().min(1),
   z.object({
@@ -369,6 +370,51 @@ export function createPeachtreesMcpServer(client: PeachtreesClient): McpServer {
     }
   )
 
+  server.registerTool(
+    'update_tag',
+    {
+      title: 'Update Category',
+      description:
+        'Update an existing category name, slug, display_mode ("list" | "works", only changeable when empty), or page_style (requires admin token with "tags:write" scope).',
+      inputSchema: {
+        id: z.number().int().positive(),
+        tag: z.string().min(1).regex(/^[a-zA-Z0-9_-]+$/),
+        display_name: z.string().min(1),
+        display_mode: z.enum(['list', 'works']).optional(),
+        page_style: z.string().optional(),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const res = await client.request('PUT', 'tags/update.php', { body: args })
+        return okResult(res.data)
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  server.registerTool(
+    'reorder_tags',
+    {
+      title: 'Reorder Category Menu',
+      description: 'Update the display order of categories in the site main menu by passing their numeric IDs in desired order (requires admin token with "tags:write" scope).',
+      inputSchema: {
+        ids: z.array(z.number().int().positive()).min(1).describe('Ordered list of category IDs'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ ids }) => {
+      try {
+        const res = await client.request('POST', 'tags/reorder.php', { body: { ids } })
+        return okResult({ reordered: true, ids, message: res.message })
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
   // -------------------------------------------------------------------------
   // 4. Media Library & Uploads
   // -------------------------------------------------------------------------
@@ -517,7 +563,182 @@ export function createPeachtreesMcpServer(client: PeachtreesClient): McpServer {
   )
 
   // -------------------------------------------------------------------------
-  // 6. Read-only MCP Resources
+  // 6. Site Settings, Themes & Page Styles
+  // -------------------------------------------------------------------------
+
+  server.registerTool(
+    'get_settings',
+    {
+      title: 'Get Site Settings & Active Theme',
+      description:
+        'Retrieve site settings (site_title, site_description, footer_text, default_lang, show_logo, show_rss, show_archives, show_friend_links, nav_links, friend_links, plus max_image_edge and watermark settings when token holds "settings:read") and the currently active theme.',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async () => {
+      try {
+        const [optRes, themeRes] = await Promise.all([
+          client.request('GET', 'options/index.php', { requireToken: false }),
+          client.request('GET', 'themes/active.php', { requireToken: false }),
+        ])
+        return okResult({
+          options: optRes.data,
+          active_theme: themeRes.data,
+        })
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  server.registerTool(
+    'update_settings',
+    {
+      title: 'Update Site Settings',
+      description:
+        'Update whitelisted site settings (title, description, footer HTML, default language, display toggles, nav links, friend links, image max edge, or text watermark). Only fields explicitly provided are modified. Requires admin token with "settings:write" scope.',
+      inputSchema: {
+        site_title: z.string().optional().describe('Site title displayed in header and RSS'),
+        site_description: z.string().optional().describe('Site meta/RSS description'),
+        footer_text: z.string().optional().describe('Footer HTML/text (automatically sanitized)'),
+        default_lang: SupportedLangSchema.optional().describe('Site language: zh-CN, en-US, ja-JP, ko-KR, de-DE, fr-FR, es-ES'),
+        show_logo: z.boolean().optional().describe('Show theme logo.png in header'),
+        show_rss: z.boolean().optional().describe('Show RSS link in footer'),
+        show_archives: z.boolean().optional().describe('Show yearly archives widget'),
+        show_friend_links: z.boolean().optional().describe('Show friend links widget'),
+        comments_enabled: z.boolean().optional().describe('Global comments toggle'),
+        nav_links: z
+          .array(
+            z.object({
+              id: z.string().optional(),
+              label: z.string().min(1),
+              url: z.string().min(1),
+              open_new_tab: z.boolean().optional().default(false),
+            })
+          )
+          .optional()
+          .describe('Custom navigation menu links appended after categories'),
+        friend_links: z
+          .array(
+            z.object({
+              id: z.string().optional(),
+              name: z.string().min(1),
+              url: z.string().url(),
+              description: z.string().optional().default(''),
+            })
+          )
+          .optional()
+          .describe('Friend links widget entries'),
+        max_image_edge: z.number().int().min(320).max(8192).optional().describe('Max long edge (px) for uploaded images'),
+        watermark_type: z.enum(['none', 'text', 'image']).optional().describe('Watermark mode for uploaded images'),
+        watermark_text: z.string().optional().describe('Watermark text when watermark_type="text"'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async (args) => {
+      try {
+        const payload: Record<string, string> = {}
+        if (args.site_title !== undefined) payload.site_title = args.site_title
+        if (args.site_description !== undefined) payload.site_description = args.site_description
+        if (args.footer_text !== undefined) payload.footer_text = sanitizeHtml(args.footer_text)
+        if (args.default_lang !== undefined) payload.default_lang = args.default_lang
+        if (args.show_logo !== undefined) payload.show_logo = args.show_logo ? '1' : '0'
+        if (args.show_rss !== undefined) payload.show_rss = args.show_rss ? '1' : '0'
+        if (args.show_archives !== undefined) payload.show_archives = args.show_archives ? '1' : '0'
+        if (args.show_friend_links !== undefined) payload.show_friend_links = args.show_friend_links ? '1' : '0'
+        if (args.comments_enabled !== undefined) payload.comments_enabled = args.comments_enabled ? '1' : '0'
+        if (args.nav_links !== undefined) {
+          const normalized = args.nav_links.map((item, idx) => ({
+            id: item.id || `nav-${Date.now()}-${idx}`,
+            label: item.label.trim(),
+            url: item.url.trim(),
+            open_new_tab: Boolean(item.open_new_tab),
+          }))
+          payload.nav_links = JSON.stringify(normalized)
+        }
+        if (args.friend_links !== undefined) {
+          const normalized = args.friend_links.map((item, idx) => ({
+            id: item.id || `fl-${Date.now()}-${idx}`,
+            name: item.name.trim(),
+            url: item.url.trim(),
+            description: (item.description || '').trim(),
+          }))
+          payload.friend_links = JSON.stringify(normalized)
+        }
+        if (args.max_image_edge !== undefined) payload.max_image_edge = String(args.max_image_edge)
+        if (args.watermark_type !== undefined) payload.watermark_type = args.watermark_type
+        if (args.watermark_text !== undefined) payload.watermark_text = args.watermark_text.trim()
+
+        if (Object.keys(payload).length === 0) {
+          return errResult(new PeachtreesApiError('At least one setting field must be provided', 400, 'VALIDATION_ERROR'))
+        }
+
+        const res = await client.request('POST', 'options/update.php', { body: payload })
+        return okResult(res.data || { updated_keys: Object.keys(payload) })
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  server.registerTool(
+    'list_themes',
+    {
+      title: 'List Installed Themes',
+      description: 'List all installed PeachtreesCMS themes and indicate which theme is currently active (requires admin token with "settings:read" scope).',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async () => {
+      try {
+        const res = await client.request('GET', 'themes/index.php')
+        return okResult(res.data)
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  server.registerTool(
+    'set_active_theme',
+    {
+      title: 'Switch Active Theme',
+      description: 'Switch the active frontend theme by slug (call list_themes first to see installed slugs). Requires admin token with "settings:write" scope.',
+      inputSchema: {
+        slug: z.string().min(1).regex(/^[a-zA-Z0-9_-]+$/).describe('Installed theme directory slug (e.g. "default", "peach-editorial", "tech-enterprise")'),
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: true },
+    },
+    async ({ slug }) => {
+      try {
+        const res = await client.request('PUT', 'themes/set-active.php', { body: { slug } })
+        return okResult(res.data)
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  server.registerTool(
+    'list_page_styles',
+    {
+      title: 'List Page Styles (Patterns)',
+      description: 'List installed page styles (patterns) that can be assigned to posts or categories via page_style (requires admin token with "settings:read" scope).',
+      inputSchema: {},
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async () => {
+      try {
+        const res = await client.request('GET', 'styles/index.php')
+        return okResult(res.data)
+      } catch (err) {
+        return errResult(err)
+      }
+    }
+  )
+
+  // -------------------------------------------------------------------------
+  // 7. Read-only MCP Resources
   // -------------------------------------------------------------------------
 
   server.registerResource(
@@ -555,6 +776,28 @@ export function createPeachtreesMcpServer(client: PeachtreesClient): McpServer {
     },
     async (uri) => {
       const res = await client.request('GET', 'tags/index.php', { requireToken: false })
+      return {
+        contents: [
+          {
+            uri: uri.href,
+            mimeType: 'application/json',
+            text: JSON.stringify(res.data, null, 2),
+          },
+        ],
+      }
+    }
+  )
+
+  server.registerResource(
+    'themes',
+    'peachtrees://themes',
+    {
+      title: 'PeachtreesCMS Active Theme',
+      description: 'Currently active frontend theme metadata and CSS path.',
+      mimeType: 'application/json',
+    },
+    async (uri) => {
+      const res = await client.request('GET', 'themes/active.php', { requireToken: false })
       return {
         contents: [
           {

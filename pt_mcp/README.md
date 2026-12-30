@@ -51,7 +51,7 @@ node dist/index.js --http
 
 ## 暴露能力一览
 
-### Tools（14 个）
+### Tools（21 个）
 
 | 工具名 | 所需 Scope | 说明 |
 |---|---|---|
@@ -65,13 +65,21 @@ node dist/index.js --http
 | `delete_post` | `posts:delete` | 永久删除文章（破坏性操作，默认不授权） |
 | `list_tags` | 公开 | 获取按菜单顺序排列的分类列表 |
 | `create_tag` | `tags:write`（管理员） | 新建文章列表分类或作品瀑布流分类 |
+| `update_tag` | `tags:write`（管理员） | 修改分类名称、Slug、展示模式或页面风格 |
+| `reorder_tags` | `tags:write`（管理员） | 调整主导航分类菜单顺序 |
 | `list_media` | `media:read`（管理员） | 列出媒体库文件（支持按类型筛选与数量限制） |
 | `upload_media` | `media:write` | 上传本地路径或 Base64 文件（自动走 EXIF 矫正、长边限宽与水印管线） |
 | `list_comments` | 审核态需 `comments:read` | 查询文章评论或后台待审评论 |
 | `moderate_comment` | `comments:moderate`（管理员） | 审核通过 / 拒绝 / 重置评论状态 |
+| `get_settings` | `settings:read`（扩展项） | 读取站点设置（标题、语言、页脚、导航/友链、图片限宽/水印）与当前主题 |
+| `update_settings` | `settings:write`（管理员） | 局部修改白名单站点设置（禁止修改内部密钥与插件开关） |
+| `list_themes` | `settings:read`（管理员） | 列出全部已安装主题及当前激活项 |
+| `set_active_theme` | `settings:write`（管理员） | 按主题 Slug 切换前台激活主题 |
+| `list_page_styles` | `settings:read`（管理员） | 列出可用的页面风格（Pattern） |
 
-### Resources（3 个）
+### Resources（4 个）
 
 - `peachtrees://site/overview`：站点公开配置与分类结构概览
 - `peachtrees://tags`：分类菜单列表
+- `peachtrees://themes`：当前激活主题元数据
 - `peachtrees://posts/{identifier}`：按 ID 或 Slug 读取单篇文章 JSON
