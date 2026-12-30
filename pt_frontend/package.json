@@ -5,11 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:home": "vite --open index.html",
-    "dev:admin": "vite --open admin.html",
+    "dev:admin": "vite --open /#/admin/login",
     "build": "vite build",
-    "build:home": "vite build --input index.html",
-    "build:admin": "vite build --input admin.html",
     "preview": "vite preview"
   },
   "dependencies": {

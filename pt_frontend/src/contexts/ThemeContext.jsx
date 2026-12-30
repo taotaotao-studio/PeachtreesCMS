@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { themesAPI, optionsAPI } from '../services/api'
 import { publicUrl } from '../utils/path'
 
@@ -56,7 +57,8 @@ export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(null)
   const [siteOptions, setSiteOptions] = useState(() => normalizeSiteOptions())
   const [loading, setLoading] = useState(true)
-  const [isAdminRoute, setIsAdminRoute] = useState(() => window.location.hash.startsWith('#/admin'))
+  const location = useLocation()
+  const isAdminRoute = location.pathname.startsWith('/admin')
 
   useEffect(() => {
     let cancelled = false
@@ -89,19 +91,6 @@ export function ThemeProvider({ children }) {
 
     return () => {
       cancelled = true
-    }
-  }, [])
-
-  useEffect(() => {
-    const handleHashChange = () => {
-      setIsAdminRoute(window.location.hash.startsWith('#/admin'))
-    }
-
-    window.addEventListener('hashchange', handleHashChange)
-    handleHashChange()
-
-    return () => {
-      window.removeEventListener('hashchange', handleHashChange)
     }
   }, [])
 

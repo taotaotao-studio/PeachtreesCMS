@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { tagsAPI, stylesAPI, optionsAPI, postsAPI } from '../../services/api'
+import { tagsAPI, stylesAPI, optionsAPI } from '../../services/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useTheme } from '../../contexts/ThemeContext'
 import { toast } from '../../utils/toast'
@@ -27,7 +27,6 @@ export default function Tags() {
   const [navLinks, setNavLinks] = useState([])
   const [navForm, setNavForm] = useState({ label: '', url: '', open_new_tab: false })
   const [savingNav, setSavingNav] = useState(false)
-  const [availablePosts, setAvailablePosts] = useState([])
 
   const { lang } = useLanguage()
   const { refetchSettings } = useTheme()
@@ -36,7 +35,6 @@ export default function Tags() {
     loadTags()
     loadPatterns()
     loadNavLinks()
-    loadPostsForPicker()
   }, [])
 
   const loadPatterns = async () => {
@@ -75,17 +73,6 @@ export default function Tags() {
     }
   }
 
-  const loadPostsForPicker = async () => {
-    try {
-      const res = await postsAPI.getList({ page: 1, perPage: 100 })
-      if (res.success && Array.isArray(res.data?.posts)) {
-        setAvailablePosts(res.data.posts)
-      }
-    } catch (err) {
-      console.error('Failed to load posts for nav picker:', err)
-    }
-  }
-
   const saveNavLinks = async (nextLinks) => {
     setSavingNav(true)
     try {
@@ -100,21 +87,6 @@ export default function Tags() {
     } finally {
       setSavingNav(false)
     }
-  }
-
-  const handlePickPost = (e) => {
-    const postId = e.target.value
-    if (!postId) return
-    const found = availablePosts.find(p => String(p.id) === String(postId))
-    if (!found) return
-    const targetUrl = `/post/${found.slug || found.id}`
-    const targetLabel = found.title || found.display_title || `#${found.id}`
-    setNavForm(prev => ({
-      ...prev,
-      label: targetLabel,
-      url: targetUrl,
-      open_new_tab: false
-    }))
   }
 
   const handleAddNavLink = async (e) => {
@@ -481,19 +453,6 @@ export default function Tags() {
 
           <form onSubmit={handleAddNavLink} className="mb-4">
             <div className="row g-3 align-items-end">
-              {availablePosts.length > 0 && (
-                <div className="col-md-12">
-                  <label className="form-label small text-muted">{lang('navPickPost')}</label>
-                  <select className="form-select form-select-sm" defaultValue="" onChange={handlePickPost}>
-                    <option value="">{lang('navPickPostPlaceholder')}</option>
-                    {availablePosts.map(p => (
-                      <option key={p.id} value={p.id}>
-                        {p.display_title || p.title || `#${p.id}`} (/post/{p.slug || p.id})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
               <div className="col-md-3">
                 <label className="form-label">{lang('navLinkLabel')}</label>
                 <input

@@ -62,10 +62,7 @@ export default defineConfig(({ mode }) => {
       outDir: 'dist',
       emptyOutDir: true,
       rollupOptions: {
-        input: {
-          home: 'index.html',
-          admin: 'admin.html'
-        },
+        input: 'index.html',
         output: {
           manualChunks(id) {
             const normalized = id.replace(/\\/g, '/')

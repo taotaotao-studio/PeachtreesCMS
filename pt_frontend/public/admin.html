@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="UTF-8" />
+    <title>PeachtreesCMS - Redirecting</title>
+    <script>
+      var hash = window.location.hash;
+      window.location.replace('./' + (hash && hash.indexOf('#/') === 0 ? hash : '#/admin/login'));
+    </script>
+  </head>
+  <body></body>
+</html>
