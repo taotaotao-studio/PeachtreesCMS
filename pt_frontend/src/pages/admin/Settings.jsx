@@ -5,6 +5,8 @@ import { useTheme } from '../../contexts/ThemeContext'
 import TiptapSimpleEditor from '../../components/TiptapSimpleEditor'
 import ApiTokensCard from '../../components/ApiTokensCard'
 import SystemUpdateCard from '../../components/SystemUpdateCard'
+import MediaModal from '../../components/MediaModal'
+import { uploadUrl } from '../../utils/path'
 import { toast } from '../../utils/toast'
 
 function parseJsonArray(raw) {
@@ -33,6 +35,23 @@ export default function Settings() {
         show_friend_links: true
     })
 
+    // SEO & Social Sharing (X / Open Graph) settings
+    const [sharing, setSharing] = useState({
+        site_description: '',
+        site_url: '',
+        twitter_site: '',
+        default_og_image: ''
+    })
+    const [savingSharing, setSavingSharing] = useState(false)
+    const [ogMediaOpen, setOgMediaOpen] = useState(false)
+
+    // Analytics settings (Google Analytics & Baidu Tongji)
+    const [analytics, setAnalytics] = useState({
+        google_analytics: '',
+        baidu_analytics: ''
+    })
+    const [savingAnalytics, setSavingAnalytics] = useState(false)
+
     // Friend links widget items (stored in pt_options.friend_links)
     const [friendLinks, setFriendLinks] = useState([])
     const [linkForm, setLinkForm] = useState({ name: '', url: '', description: '' })
@@ -56,12 +75,68 @@ export default function Settings() {
                     show_archives: res.data.show_archives !== '0' && res.data.show_archives !== false,
                     show_friend_links: res.data.show_friend_links !== '0' && res.data.show_friend_links !== false
                 })
+                setSharing({
+                    site_description: res.data.site_description || '',
+                    site_url: res.data.site_url || '',
+                    twitter_site: res.data.twitter_site || '',
+                    default_og_image: res.data.default_og_image || ''
+                })
+                setAnalytics({
+                    google_analytics: res.data.google_analytics || '',
+                    baidu_analytics: res.data.baidu_analytics || ''
+                })
                 setFriendLinks(parseJsonArray(res.data.friend_links))
             }
         } catch (err) {
             toast(lang('loadSettingsFailed') + ': ' + err.message, 'error')
         } finally {
             setLoading(false)
+        }
+    }
+
+    const handleSaveSharing = async (e) => {
+        e.preventDefault()
+        const siteUrl = sharing.site_url.trim()
+        if (siteUrl && !/^https?:\/\//i.test(siteUrl)) {
+            toast(lang('siteUrlInvalid'), 'error')
+            return
+        }
+        setSavingSharing(true)
+        try {
+            const payload = {
+                site_description: sharing.site_description.trim(),
+                site_url: siteUrl.replace(/\/+$/, ''),
+                twitter_site: sharing.twitter_site.trim(),
+                default_og_image: sharing.default_og_image.trim()
+            }
+            await optionsAPI.update(payload)
+            setSharing(payload)
+            if (refetchSettings) {
+                await refetchSettings()
+            }
+            toast(lang('saveSuccess'), 'success')
+        } catch (err) {
+            toast(lang('error') + ': ' + err.message, 'error')
+        } finally {
+            setSavingSharing(false)
+        }
+    }
+
+    const handleSaveAnalytics = async (e) => {
+        e.preventDefault()
+        setSavingAnalytics(true)
+        try {
+            const payload = {
+                google_analytics: analytics.google_analytics.trim(),
+                baidu_analytics: analytics.baidu_analytics.trim()
+            }
+            await optionsAPI.update(payload)
+            setAnalytics(payload)
+            toast(lang('saveSuccess'), 'success')
+        } catch (err) {
+            toast(lang('error') + ': ' + err.message, 'error')
+        } finally {
+            setSavingAnalytics(false)
         }
     }
 
@@ -370,6 +445,175 @@ export default function Settings() {
                     </form>
                 </div>
             </div>
+
+            {/* SEO & Social Sharing (X / Open Graph) */}
+            <div className="card shadow-sm mt-4">
+                <div className="card-header bg-white">
+                    <h5 className="mb-0">
+                        <i className="bi bi-share me-2"></i>
+                        {lang('seoSharingTitle')}
+                    </h5>
+                </div>
+                <div className="card-body">
+                    <p className="text-muted small mb-4">{lang('seoSharingHelp')}</p>
+                    <form onSubmit={handleSaveSharing}>
+                        <div className="mb-3">
+                            <label className="form-label fw-bold">{lang('siteDescription')}</label>
+                            <textarea
+                                className="form-control"
+                                rows="2"
+                                value={sharing.site_description}
+                                onChange={(e) => setSharing({ ...sharing, site_description: e.target.value })}
+                                placeholder={lang('siteDescriptionPlaceholder')}
+                            />
+                            <div className="form-text">{lang('siteDescriptionHelp')}</div>
+                        </div>
+
+                        <div className="row g-3 mb-3">
+                            <div className="col-md-7">
+                                <label className="form-label fw-bold">{lang('siteUrl')}</label>
+                                <input
+                                    type="url"
+                                    className="form-control"
+                                    value={sharing.site_url}
+                                    onChange={(e) => setSharing({ ...sharing, site_url: e.target.value })}
+                                    placeholder="https://example.com"
+                                />
+                                <div className="form-text">{lang('siteUrlHelp')}</div>
+                            </div>
+                            <div className="col-md-5">
+                                <label className="form-label fw-bold">{lang('twitterSite')}</label>
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    value={sharing.twitter_site}
+                                    onChange={(e) => setSharing({ ...sharing, twitter_site: e.target.value })}
+                                    placeholder="@yourhandle"
+                                />
+                                <div className="form-text">{lang('twitterSiteHelp')}</div>
+                            </div>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="form-label fw-bold">{lang('defaultOgImage')}</label>
+                            <div className="input-group">
+                                <input
+                                    type="text"
+                                    className="form-control"
+                                    value={sharing.default_og_image}
+                                    onChange={(e) => setSharing({ ...sharing, default_og_image: e.target.value })}
+                                    placeholder="content/uploads/... or https://..."
+                                />
+                                <button
+                                    type="button"
+                                    className="btn btn-outline-secondary"
+                                    onClick={() => setOgMediaOpen(true)}
+                                >
+                                    <i className="bi bi-images me-1"></i>
+                                    {lang('selectFromMedia')}
+                                </button>
+                                {sharing.default_og_image && (
+                                    <button
+                                        type="button"
+                                        className="btn btn-outline-danger"
+                                        onClick={() => setSharing({ ...sharing, default_og_image: '' })}
+                                        title={lang('clear')}
+                                    >
+                                        <i className="bi bi-x-lg"></i>
+                                    </button>
+                                )}
+                            </div>
+                            <div className="form-text">{lang('defaultOgImageHelp')}</div>
+                            {sharing.default_og_image && (
+                                <div className="mt-2">
+                                    <img
+                                        src={uploadUrl(sharing.default_og_image)}
+                                        alt="OG preview"
+                                        style={{ maxHeight: 120, maxWidth: 240, objectFit: 'cover', borderRadius: 6, border: '1px solid #dee2e6' }}
+                                    />
+                                </div>
+                            )}
+                        </div>
+
+                        <button type="submit" className="btn btn-primary" disabled={savingSharing}>
+                            {savingSharing ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm me-2"></span>
+                                    {lang('saving')}
+                                </>
+                            ) : (
+                                <>
+                                    <i className="bi bi-check-lg me-1"></i>
+                                    {lang('saveSettings')}
+                                </>
+                            )}
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            {/* Website Analytics (Google Analytics & Baidu Tongji) */}
+            <div className="card shadow-sm mt-4">
+                <div className="card-header bg-white">
+                    <h5 className="mb-0">
+                        <i className="bi bi-graph-up me-2"></i>
+                        {lang('analyticsTitle')}
+                    </h5>
+                </div>
+                <div className="card-body">
+                    <p className="text-muted small mb-4">{lang('analyticsHelp')}</p>
+                    <form onSubmit={handleSaveAnalytics}>
+                        <div className="mb-3">
+                            <label className="form-label fw-bold">{lang('googleAnalytics')}</label>
+                            <textarea
+                                className="form-control font-monospace small"
+                                rows="4"
+                                value={analytics.google_analytics}
+                                onChange={(e) => setAnalytics({ ...analytics, google_analytics: e.target.value })}
+                                placeholder={lang('googleAnalyticsPlaceholder')}
+                            />
+                            <div className="form-text">{lang('googleAnalyticsHelp')}</div>
+                        </div>
+
+                        <div className="mb-4">
+                            <label className="form-label fw-bold">{lang('baiduAnalytics')}</label>
+                            <textarea
+                                className="form-control font-monospace small"
+                                rows="4"
+                                value={analytics.baidu_analytics}
+                                onChange={(e) => setAnalytics({ ...analytics, baidu_analytics: e.target.value })}
+                                placeholder={lang('baiduAnalyticsPlaceholder')}
+                            />
+                            <div className="form-text">{lang('baiduAnalyticsHelp')}</div>
+                        </div>
+
+                        <button type="submit" className="btn btn-primary" disabled={savingAnalytics}>
+                            {savingAnalytics ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm me-2"></span>
+                                    {lang('saving')}
+                                </>
+                            ) : (
+                                <>
+                                    <i className="bi bi-check-lg me-1"></i>
+                                    {lang('saveSettings')}
+                                </>
+                            )}
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <MediaModal
+                isOpen={ogMediaOpen}
+                onClose={() => setOgMediaOpen(false)}
+                onSelect={(paths) => {
+                    const picked = (paths || []).find((p) => !/\.(mp4|webm|mov|svg)($|\?)/i.test(p))
+                    if (picked) {
+                        setSharing((prev) => ({ ...prev, default_og_image: picked }))
+                    }
+                }}
+            />
 
             {/* Friend Links Manager */}
             <div className="card shadow-sm mt-4">

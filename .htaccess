@@ -43,4 +43,12 @@ Options -Indexes
   # Belt-and-braces: same two runtime dirs, plus the dotfiles, via mod_rewrite.
   RewriteRule ^pt_api/(sessions|rate_limits)/ - [F,L]
   RewriteRule ^pt_api/\.(env|installed)$ - [F,L]
+
+  # 4. BrowserRouter SPA fallback + server-side OG/Twitter Meta & Analytics injection
+  #    Route root (/) and all non-file, non-API paths through pt_api/render.php
+  #    so crawlers (X/Twitterbot, Telegram, etc.) receive full HTML meta tags.
+  RewriteRule ^$ pt_api/render.php [L,QSA]
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteCond %{REQUEST_FILENAME} !-d
+  RewriteRule !^pt_api/ pt_api/render.php [L,QSA]
 </IfModule>

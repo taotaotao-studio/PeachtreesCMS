@@ -58,6 +58,24 @@ function remapLegacyDir(normalized) {
 }
 
 /**
+ * 获取当前站点的根路径前缀（始终以 / 开头、以 / 结尾，例如 '/' 或 '/blog/'）
+ */
+export function getSiteBase() {
+  const base = import.meta.env.BASE_URL || '/'
+  if (!base || base === './') return '/'
+  const withLead = base.startsWith('/') ? base : `/${base}`
+  return withLead.endsWith('/') ? withLead : `${withLead}/`
+}
+
+/**
+ * 供 React Router BrowserRouter 使用的 basename（根路径返回 undefined，子目录如 '/blog/' 返回 '/blog'）
+ */
+export function getRouterBasename() {
+  const base = getSiteBase()
+  return base === '/' ? undefined : base.replace(/\/+$/, '')
+}
+
+/**
  * 将站点相对路径转换为可访问 URL（统一转换入口）
  * @param {string} path - 相对路径（可带或不带前导 /）
  * @returns {string}
@@ -84,9 +102,8 @@ export function publicUrl(path) {
     return `/${normalized}`
   }
 
-  // 生产环境：统一拼接 Vite base（'./'），实现任意子目录部署
-  const base = import.meta.env.BASE_URL || '/'
-  return `${base.endsWith('/') ? base : base + '/'}${normalized}`
+  // 生产环境：统一拼接 Vite base（默认 '/'，子目录部署通过 VITE_BASE_PATH 如 '/blog/' 指定）
+  return `${getSiteBase()}${normalized}`
 }
 
 /**

@@ -139,7 +139,7 @@ try {
 
         $postSlug = trim((string) ($post['slug'] ?? ''));
         $postIdentifier = $postSlug !== '' ? $postSlug : (string) $post['id'];
-        $postLink = $siteUrl . '/#/post/' . rawurlencode($postIdentifier);
+        $postLink = $siteUrl . '/post/' . rawurlencode($postIdentifier);
         $status = (int) $post['active'] === 1 ? 'publish' : 'draft';
 
         xmlCdata($dom, $item, 'title', $post['title']);

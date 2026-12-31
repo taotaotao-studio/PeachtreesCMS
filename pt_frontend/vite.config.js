@@ -37,9 +37,14 @@ export default defineConfig(({ mode }) => {
     }
   }
 
+  // Production public base path (default '/' for BrowserRouter; set VITE_BASE_PATH='/blog/' for subdirectory deploys)
+  const rawBase = (env.VITE_BASE_PATH || '/').trim()
+  const normalizedBase = rawBase.startsWith('/') ? rawBase : `/${rawBase}`
+  const publicBase = normalizedBase.endsWith('/') ? normalizedBase : `${normalizedBase}/`
+
   return {
     plugins: [react()],
-    base: './',
+    base: publicBase,
     server: {
       port: 5173,
       proxy: {

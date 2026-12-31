@@ -44,7 +44,23 @@ export default function PostDetail() {
   const [replyingTo, setReplyingTo] = useState(null)
   const [lightbox, setLightbox] = useState({ images: [], index: -1 })
   const { lang } = useLanguage()
-  const { layout } = useTheme()
+  const { layout, siteOptions } = useTheme()
+
+  useEffect(() => {
+    if (!post) return
+    const postTitle = (post.display_title || post.title || '').trim()
+    const siteTitle = (siteOptions?.site_title || '').trim()
+    if (postTitle && siteTitle) {
+      document.title = `${postTitle} - ${siteTitle}`
+    } else if (postTitle) {
+      document.title = postTitle
+    }
+    return () => {
+      if (siteTitle) {
+        document.title = siteTitle
+      }
+    }
+  }, [post, siteOptions?.site_title])
 
   useEffect(() => {
     loadPost()

@@ -1,3 +1,5 @@
+import { publicUrl } from './path'
+
 /**
  * 安全 HTML 消毒函数（前端唯一消毒入口）
  * 仅保留白名单标签/属性，并对 href/src 做协议过滤，防止 XSS。
@@ -7,6 +9,8 @@
  *   不会预加载 img/video 资源）；
  * - URL 协议判断前先剥离控制字符与空白：浏览器会把 "\x01javascript:..."
  *   规范化后执行，直接前缀匹配会被绕过。
+ * - BrowserRouter 下文章页路径为 /post/<slug>，正文里的站点相对媒体路径
+ *   （content/uploads/... 等）需通过 publicUrl() 规范化为根路径，避免 404。
  */
 
 // TipTap 富文本编辑器可能输出的标签
@@ -95,14 +99,25 @@ export function sanitizeHtml(html) {
           attrsToRemove.push(attr.name)
           continue
         }
-        // 对 href / src 做协议过滤
-        if ((name === 'href' || name === 'src') && !isSafeUrl(attr.value)) {
+        // 对 href / src / poster 做协议过滤
+        if ((name === 'href' || name === 'src' || name === 'poster') && !isSafeUrl(attr.value)) {
           attrsToRemove.push(attr.name)
         }
       }
       attrsToRemove.forEach((attrName) => {
         element.removeAttribute(attrName)
       })
+
+      // 将正文中站点相对媒体路径规范化为以站点根前缀开头的 URL（适配 BrowserRouter 嵌套路径）
+      if (tagName === 'img' || tagName === 'video' || tagName === 'audio' || tagName === 'source') {
+        for (const mediaAttr of ['src', 'poster']) {
+          const val = element.getAttribute(mediaAttr)
+          if (val && /^(?:\.\/)?(?:content|upload|theme|pattern)\//i.test(val.trim())) {
+            const stripped = val.trim().replace(/^\.\//, '')
+            element.setAttribute(mediaAttr, publicUrl(stripped))
+          }
+        }
+      }
 
       // 链接安全属性
       if (tagName === 'a') {

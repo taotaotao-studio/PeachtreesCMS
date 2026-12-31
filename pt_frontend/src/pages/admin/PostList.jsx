@@ -329,7 +329,7 @@ export default function PostList() {
                       </td>
                       <td className="align-middle">{post.id}</td>
                       <td className="align-middle">
-                        <a href={publicUrl(`/#/post/${post.slug || post.id}`)} target="_blank" rel="noopener noreferrer" className="text-decoration-none">
+                        <a href={publicUrl(`/post/${post.slug || post.id}`)} target="_blank" rel="noopener noreferrer" className="text-decoration-none">
                           {post.display_title || post.title || `#${post.id}`}
                         </a>
                         {post.post_type === 'big-picture' && (

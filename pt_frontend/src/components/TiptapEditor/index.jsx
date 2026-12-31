@@ -7,8 +7,39 @@ import Link from '@tiptap/extension-link'
 import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { mediaAPI } from '../../services/api'
-import { uploadUrl } from '../../utils/path'
+import { uploadUrl, publicUrl } from '../../utils/path'
 import { toast } from '../../utils/toast'
+
+function resolveEditorMediaSrc(src) {
+  if (!src) return ''
+  const trimmed = String(src).trim()
+  if (/^(?:\.\/)?(?:content|upload|theme|pattern)\//i.test(trimmed)) {
+    return publicUrl(trimmed.replace(/^\.\//, ''))
+  }
+  return trimmed
+}
+
+const ResolvedImage = Image.extend({
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('img')
+      const applyAttrs = (attrs) => {
+        if (attrs.src) dom.setAttribute('src', resolveEditorMediaSrc(attrs.src))
+        if (attrs.alt != null) dom.setAttribute('alt', attrs.alt)
+        if (attrs.title != null) dom.setAttribute('title', attrs.title)
+      }
+      applyAttrs(node.attrs)
+      return {
+        dom,
+        update(updatedNode) {
+          if (updatedNode.type !== node.type) return false
+          applyAttrs(updatedNode.attrs)
+          return true
+        },
+      }
+    }
+  },
+})
 
 const Video = Node.create({
   name: 'video',
@@ -29,6 +60,24 @@ const Video = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     return ['video', mergeAttributes({ controls: 'true', style: 'max-width: 100%; height: auto;' }, HTMLAttributes)]
+  },
+
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('video')
+      dom.controls = true
+      dom.style.maxWidth = '100%'
+      dom.style.height = 'auto'
+      if (node.attrs.src) dom.setAttribute('src', resolveEditorMediaSrc(node.attrs.src))
+      return {
+        dom,
+        update(updatedNode) {
+          if (updatedNode.type !== node.type) return false
+          if (updatedNode.attrs.src) dom.setAttribute('src', resolveEditorMediaSrc(updatedNode.attrs.src))
+          return true
+        },
+      }
+    }
   },
 })
 
@@ -51,6 +100,23 @@ const Audio = Node.create({
 
   renderHTML({ HTMLAttributes }) {
     return ['audio', mergeAttributes({ controls: 'true', style: 'width: 100%;' }, HTMLAttributes)]
+  },
+
+  addNodeView() {
+    return ({ node }) => {
+      const dom = document.createElement('audio')
+      dom.controls = true
+      dom.style.width = '100%'
+      if (node.attrs.src) dom.setAttribute('src', resolveEditorMediaSrc(node.attrs.src))
+      return {
+        dom,
+        update(updatedNode) {
+          if (updatedNode.type !== node.type) return false
+          if (updatedNode.attrs.src) dom.setAttribute('src', resolveEditorMediaSrc(updatedNode.attrs.src))
+          return true
+        },
+      }
+    }
   },
 })
 
@@ -99,7 +165,7 @@ export default function TiptapEditor({ value, onChange, onUploadImage, onUploadV
           target: '_blank',
         },
       }),
-      Image,
+      ResolvedImage,
       Video,
       Audio,
       Table.configure({

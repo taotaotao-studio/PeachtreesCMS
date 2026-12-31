@@ -24,10 +24,12 @@ try {
     $stmt = $pdo->query($sql);
     $posts = $stmt->fetchAll();
 
-    // Site identity: scheme/host/base path from the current request; title and
-    // description from site options. Links use the frontend HashRouter form
-    // (/#/post/...) so they work on any deployment base path over http(s).
-    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    // Site identity: prefer configured site_url; otherwise derive scheme/host/base path
+    // from the current request (honouring reverse-proxy X-Forwarded-Proto).
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string)$_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
+        || (!empty($_SERVER['SERVER_PORT']) && (int)$_SERVER['SERVER_PORT'] === 443);
+    $scheme = $isHttps ? 'https' : 'http';
     $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
     $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
     $basePath = preg_replace('#/pt_api(/.*)?$#i', '', $scriptDir);
@@ -41,7 +43,7 @@ try {
     $defaultLang = 'en-US';
     try {
         $optStmt = $pdo->query(
-            "SELECT option_key, option_value FROM pt_options WHERE option_key IN ('site_title', 'site_description', 'default_lang')"
+            "SELECT option_key, option_value FROM pt_options WHERE option_key IN ('site_title', 'site_description', 'default_lang', 'site_url')"
         );
         foreach ($optStmt->fetchAll() as $opt) {
             $value = trim((string)$opt['option_value']);
@@ -54,6 +56,8 @@ try {
                 $siteDesc = mb_substr(strip_tags($value), 0, 300);
             } elseif ($opt['option_key'] === 'default_lang') {
                 $defaultLang = $value;
+            } elseif ($opt['option_key'] === 'site_url' && preg_match('#^https?://#i', $value)) {
+                $siteUrl = rtrim($value, '/');
             }
         }
     } catch (Throwable $optErr) {
@@ -77,8 +81,8 @@ try {
     foreach ($posts as $post) {
         $resolvedTitle = postFallbackTitle($post['title'] ?? '', $post['content'] ?? '', (int)$post['id']);
         $title = htmlspecialchars($resolvedTitle, ENT_XML1);
-        $identifier = ($post['slug'] ?? '') !== '' ? $post['slug'] : $post['id'];
-        $link = "{$siteUrl}/#/post/{$identifier}";
+        $identifier = ($post['slug'] ?? '') !== '' ? rawurlencode((string)$post['slug']) : $post['id'];
+        $link = "{$siteUrl}/post/{$identifier}";
         $description = htmlspecialchars(mb_substr(strip_tags($post['content']), 0, 500), ENT_XML1);
         $pubDate = date('D, d M Y H:i:s T', strtotime($post['created_at']));
         $category = htmlspecialchars($post['display_name'] ?? '', ENT_XML1);

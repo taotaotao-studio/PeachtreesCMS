@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -7,6 +8,7 @@ const ROOT_DIR = path.join(__dirname, '..');
 const FRONTEND_DIR = path.join(ROOT_DIR, 'pt_frontend');
 const TEMP_RELEASE_DIR = path.join(ROOT_DIR, 'release-temp');
 const ZIP_PATH = path.join(ROOT_DIR, 'release.zip');
+const SHA_PATH = path.join(ROOT_DIR, 'release.zip.sha256');
 
 // ---------------------------------------------------------------------------
 // Security filter — what must NEVER end up in the published archive.
@@ -47,11 +49,13 @@ function shouldSkipApiEntry(relative) {
 const REQUIRED_ENTRIES = [
   '.htaccess',
   'index.html',
+  'admin.html',
   'content/uploads/.gitkeep',
   'content/themes/default/style.css',
   'content/patterns/01/style.css',
   'pt_api/install.php',
   'pt_api/config.php',
+  'pt_api/render.php',
   'pt_api/.env.example',
   `pt_api/${SESSION_DIR}/.htaccess`,
 ];
@@ -241,13 +245,18 @@ function main() {
     // 7. Refuse to publish an archive that failed the leak check.
     if (!verifyPackage(ZIP_PATH)) {
       fs.unlinkSync(ZIP_PATH);
+      if (fs.existsSync(SHA_PATH)) fs.unlinkSync(SHA_PATH);
       throw new Error(
         'Package verification FAILED — release.zip was deleted rather than shipped. ' +
           'Fix the filter in scripts/package.js before releasing.'
       );
     }
 
-    console.log(`\n🎉 Release package successfully created at:\n👉 ${ZIP_PATH}`);
+    // 7a. Generate release.zip.sha256 alongside release.zip (required by pt_api/update/apply.php)
+    const sha256 = crypto.createHash('sha256').update(fs.readFileSync(ZIP_PATH)).digest('hex');
+    fs.writeFileSync(SHA_PATH, `${sha256}  release.zip\n`, 'utf8');
+
+    console.log(`\n🎉 Release package successfully created at:\n👉 ${ZIP_PATH}\n👉 ${SHA_PATH} (${sha256})`);
   } catch (err) {
     console.error(`❌ Packaging failed: ${err.message}`);
     exitCode = 1;

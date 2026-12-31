@@ -604,7 +604,7 @@ $availableLanguages = getAvailableLanguages();
       <div class="alert alert-success"><?php echo __('install.complete'); ?></div>
       <div class="link-group">
         <p><?php echo __('install.frontend'); ?>: <a href="<?php echo h($baseUrl . '/'); ?>"><?php echo h($baseUrl . '/'); ?></a></p>
-        <p><?php echo __('install.admin'); ?>: <a href="<?php echo h($baseUrl . '/#/admin/login'); ?>"><?php echo h($baseUrl . '/#/admin/login'); ?></a></p>
+        <p><?php echo __('install.admin'); ?>: <a href="<?php echo h($baseUrl . '/admin/login'); ?>"><?php echo h($baseUrl . '/admin/login'); ?></a></p>
       </div>
       <p class="alert alert-error"><?php echo __('install.delete_hint'); ?></p>
       <p class="alert alert-error"><?php echo __('install.env_security_hint'); ?></p>

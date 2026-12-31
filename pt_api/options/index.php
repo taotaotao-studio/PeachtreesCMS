@@ -29,6 +29,9 @@ $publicKeys = [
     'show_friend_links',
     'comments_enabled',
     'site_description',
+    'site_url',
+    'default_og_image',
+    'twitter_site',
 ];
 
 try {

@@ -1,6 +1,41 @@
 # 修改日志
 
-记录 PeachtreesCMS 在本地测试环境中排查与迭代的关键修改。最近更新：2026-12-29。
+记录 PeachtreesCMS 的关键架构变更、功能迭代与发布说明。最近更新：2026-12-31。
+
+## v1.0.0（2026-12-31）
+
+### 路由方案切换：`HashRouter` → `BrowserRouter` + 服务端 Meta 注入
+
+- **切换原因**：
+  - 此前使用 `HashRouter` 时，文章 URL 形如 `/#/post/<slug>`。按 HTTP 规范，`#` 后的片段不会发送给服务器，且 X（Twitter）等社交平台爬虫（`Twitterbot`）及部分搜索引擎爬虫不执行客户端 JavaScript，导致分享文章链接到 X 时间线时无法抓取单篇文章的标题、摘要与封面图预览卡片。
+  - 切换为 `BrowserRouter` 后，文章详情页使用标准的无 `#` 路径 `/post/<slug>`，由服务器直接感知具体文章并在首屏 HTML `<head>` 中注入完整的 Open Graph 与 X / Twitter Cards 元数据，兼顾社交分享预览与 SEO。
+- **具体改造**：
+  - **前端路由与路径**：`pt_frontend/src/main.jsx` 切换为 `BrowserRouter`（并保留对旧 `/#/post/...`、`'/#/admin/...'` 书签链接的自动无刷新跳转兼容）；`vite.config.js` 默认 `base` 调整为 `'/'`（子目录部署可通过 `VITE_BASE_PATH` 指定）；`api.js` 改为基于站点根路径推导 `pt_api/`；`sanitizeHtml.js` 与 `TiptapEditor` 统一将正文中的相对媒体路径（`content/uploads/...`）规范化为站点根路径，避免嵌套路由下资源 404。
+  - **站内链接清理**：同步更新 `admin.html`、`CategoryNav`、`PostList`、`Comments`、`pt_api/rss.php`、`pt_api/data/export.php` 与 `pt_api/install.php`，去除历史 `/#/` 前缀；文章详情页动态同步浏览器 `document.title`。
+  - **服务端入口 `pt_api/render.php`**：新增无会话（`PT_NO_SESSION`）服务端 HTML 渲染入口，为 `/post/<id|slug>` 与首页自动注入 `<title>`、`<meta name="description">`、`<link rel="canonical">`、`og:*`、`article:*` 与 `twitter:*`（有图自动使用 `summary_large_image`，按“封面图 → 正文首图 → 站点默认封面图”优先级选取并自动跳过 `.mp4`/`.svg`，无图回退 `summary`）。
+  - **Web 服务器与容器配置**：更新根目录 `.htaccess`、`docs/nginx.local-dev.conf`、`docs/nginx.backend-separate.conf.example` 与 `docker/Dockerfile`（开启 `AllowOverride All`），将 `/` 及非静态文件路由交由 `pt_api/render.php` 处理，静态资源继续直出。
+
+### 站点设置增强（社交分享与访问统计）
+
+- **社交分享与 SEO 设置**：系统设置新增「社交分享与 SEO（X / Open Graph）」卡片，支持配置：
+  - `site_description`（站点简介，用于首页摘要、默认分享描述及 RSS）
+  - `site_url`（站点固定公网域名，可选，反向代理/CDN 环境下建议填写）
+  - `twitter_site`（X / Twitter 账号，如 `@yourhandle`，输出 `twitter:site`）
+  - `default_og_image`（默认分享封面图，支持直接填写路径/外链或从媒体库选择并预览）
+- **Google / 百度访问统计**：系统设置新增「访问统计代码（Google / 百度）」卡片：
+  - 支持直接填写 GA4 衡量 ID（如 `G-XXXXXXXXXX`）或百度统计 32 位站点 ID，也支持直接粘贴官方完整 `<script>` 代码片段；
+  - 仅由会话管理员配置（禁止 API Token 修改，也不通过公开 options 接口暴露），服务端仅注入公开前台页面（绝不注入 `/admin/*`），并在 `ThemeContext` 中自动上报 SPA 路由切换 PV（`gtag` / `_hmt`）。
+- **多语言同步**：7 国语言包（`zh-CN` / `en-US` / `ja-JP` / `ko-KR` / `de-DE` / `fr-FR` / `es-ES`）全部补齐新增设置项翻译（统一 418 个 key）。
+
+### v1.0.0 发布与自动更新校验
+
+- 版本号正式升级至 `1.0.0`（`pt_api/config.php` 的 `PT_VERSION` 与前后端 `package.json` 保持一致）。
+- 加固后端自动检查与在线更新（`pt_api/update/check.php` & `apply.php`）：
+  - `currentInstalledVersion()` 取代码常量 `PT_VERSION` 与数据库 `pt_options.pt_version` 的较高值，避免手动覆盖升级或 Docker 拉取新镜像后被旧库版本号误报可更新；
+  - 检查更新同步校验 `release.zip` 与 `release.zip.sha256` 均存在才标记 `update_available`，并补充 GitHub API 403/429 限流提示与可选 `GITHUB_TOKEN` 支持；
+  - `scripts/package.js` 校验清单补充 `admin.html` 与 `pt_api/render.php`，并在本地打包时同步生成 `release.zip.sha256`。
+
+---
 
 ## 上传目录权限与本地环境（2026-12-28）
 

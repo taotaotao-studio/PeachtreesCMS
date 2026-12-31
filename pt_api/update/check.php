@@ -66,43 +66,56 @@ function updateHttpGet(string $url, array $headers = []): ?string {
         ],
     ]);
     $body = @file_get_contents($url, false, $context);
-    $GLOBALS['pt_update_last_status'] = 0;
+    $status = 0;
     foreach ($http_response_header ?? [] as $h) {
         if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
-            $GLOBALS['pt_update_last_status'] = (int)$m[1];
+            $status = (int)$m[1];
         }
     }
-    return $body === false ? null : $body;
+    $GLOBALS['pt_update_last_status'] = $status;
+    return ($body !== false && $status >= 200 && $status < 300) ? $body : null;
 }
 
 /**
- * Current installed version: pt_options.pt_version (written at install/update
- * time), falling back to the code constant when the DB is unavailable.
+ * Current installed version: takes the higher of code PT_VERSION and
+ * pt_options.pt_version so manual upgrades / Docker image pulls are never
+ * shadowed by a stale database option.
  */
 function currentInstalledVersion(): string {
+    $codeVersion = normalizeVersion(PT_VERSION);
     try {
         $stmt = getDB()->prepare("SELECT option_value FROM pt_options WHERE option_key = 'pt_version' LIMIT 1");
         $stmt->execute();
         $row = $stmt->fetch(PDO::FETCH_ASSOC);
         if ($row && trim((string)$row['option_value']) !== '') {
-            return normalizeVersion((string)$row['option_value']);
+            $dbVersion = normalizeVersion((string)$row['option_value']);
+            return version_compare($codeVersion, $dbVersion) >= 0 ? $codeVersion : $dbVersion;
         }
     } catch (Throwable $e) {
         // DB unavailable or option missing: fall back to the code constant.
     }
-    return normalizeVersion(PT_VERSION);
+    return $codeVersion;
 }
 
 try {
+    $headers = [
+        'Accept: application/vnd.github+json',
+        'User-Agent: PeachtreesCMS-Updater/' . normalizeVersion(PT_VERSION),
+    ];
+    $ghToken = trim((string)($_ENV['GITHUB_TOKEN'] ?? ''));
+    if ($ghToken !== '') {
+        $headers[] = 'Authorization: Bearer ' . $ghToken;
+    }
+
     $body = updateHttpGet(
         'https://api.github.com/repos/' . updateRepo() . '/releases/latest',
-        [
-            'Accept: application/vnd.github+json',
-            'User-Agent: PeachtreesCMS-Updater/' . normalizeVersion(PT_VERSION),
-        ]
+        $headers
     );
     if ($GLOBALS['pt_update_last_status'] === 404) {
         serverError('The repository has no releases yet. Publish the first GitHub Release (v* tag) to enable the updater.');
+    }
+    if ($GLOBALS['pt_update_last_status'] === 403 || $GLOBALS['pt_update_last_status'] === 429) {
+        serverError('GitHub API rate limit exceeded. Try again later or configure GITHUB_TOKEN in .env.');
     }
     if ($body === null) {
         serverError("Could not reach the update source. Check the server's outbound network.");
@@ -113,10 +126,13 @@ try {
     }
 
     $zipUrl = null;
+    $shaUrl = null;
     foreach (($release['assets'] ?? []) as $asset) {
-        if (($asset['name'] ?? '') === 'release.zip' && !empty($asset['browser_download_url'])) {
+        $assetName = $asset['name'] ?? '';
+        if ($assetName === 'release.zip' && !empty($asset['browser_download_url'])) {
             $zipUrl = (string)$asset['browser_download_url'];
-            break;
+        } elseif ($assetName === 'release.zip.sha256' && !empty($asset['browser_download_url'])) {
+            $shaUrl = (string)$asset['browser_download_url'];
         }
     }
 
@@ -126,9 +142,10 @@ try {
     success([
         'current_version' => $current,
         'latest_version' => $latest,
-        'update_available' => $zipUrl !== null && version_compare($current, $latest) === -1,
+        'update_available' => $zipUrl !== null && $shaUrl !== null && version_compare($current, $latest) === -1,
         'release_url' => (string)($release['html_url'] ?? ''),
         'zip_url' => $zipUrl,
+        'sha_url' => $shaUrl,
         'published_at' => (string)($release['published_at'] ?? ''),
         'notes' => mb_substr(trim(strip_tags((string)($release['body'] ?? ''))), 0, 2000),
     ], 'Check complete');

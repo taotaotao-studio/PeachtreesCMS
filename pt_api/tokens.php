@@ -47,6 +47,9 @@ if (!defined('PT_API_TOKEN_WRITABLE_OPTIONS')) {
     define('PT_API_TOKEN_WRITABLE_OPTIONS', [
         'site_title',
         'site_description',
+        'site_url',
+        'default_og_image',
+        'twitter_site',
         'footer_text',
         'default_lang',
         'show_logo',

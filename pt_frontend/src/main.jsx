@@ -1,7 +1,15 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { HashRouter } from 'react-router-dom'
+import { BrowserRouter } from 'react-router-dom'
 import { AppProviders, AppRoutes } from './AppRoutes'
+import { getRouterBasename, getSiteBase } from './utils/path'
+
+// 兼容旧版 HashRouter 书签/外链（例如 /#/post/hello -> /post/hello）
+if (typeof window !== 'undefined' && window.location.hash.startsWith('#/')) {
+  const hashTarget = window.location.hash.slice(1)
+  const base = getSiteBase().replace(/\/+$/, '')
+  window.history.replaceState(null, '', `${base}${hashTarget}`)
+}
 
 const rootContainer = document.getElementById('root')
 const appRoot = ReactDOM.createRoot(rootContainer)
@@ -15,10 +23,10 @@ if (import.meta.hot) {
 
 appRoot.render(
   <React.StrictMode>
-    <HashRouter>
+    <BrowserRouter basename={getRouterBasename()}>
       <AppProviders>
         <AppRoutes />
       </AppProviders>
-    </HashRouter>
+    </BrowserRouter>
   </React.StrictMode>
 )

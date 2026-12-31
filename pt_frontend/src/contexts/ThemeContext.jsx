@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { themesAPI, optionsAPI } from '../services/api'
 import { publicUrl } from '../utils/path'
@@ -114,11 +114,33 @@ export function ThemeProvider({ children }) {
     }
   }, [isAdminRoute, theme])
 
+  const isFirstNavRef = useRef(true)
+
   useEffect(() => {
     if (siteOptions.site_title) {
       document.title = isAdminRoute ? `${siteOptions.site_title} - admin` : siteOptions.site_title
     }
   }, [siteOptions.site_title, isAdminRoute])
+
+  // SPA route-change pageview tracking for Google Analytics (gtag) and Baidu Tongji (_hmt)
+  useEffect(() => {
+    if (isFirstNavRef.current) {
+      // Initial page load is already tracked by the server-injected snippet
+      isFirstNavRef.current = false
+      return
+    }
+    if (isAdminRoute) return
+    const pagePath = `${location.pathname}${location.search}`
+    if (typeof window.gtag === 'function') {
+      window.gtag('event', 'page_view', {
+        page_path: pagePath,
+        page_location: window.location.href,
+      })
+    }
+    if (Array.isArray(window._hmt)) {
+      window._hmt.push(['_trackPageview', pagePath])
+    }
+  }, [location.pathname, location.search, isAdminRoute])
 
   const refetchSettings = async () => {
     try {

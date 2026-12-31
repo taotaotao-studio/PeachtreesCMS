@@ -23,6 +23,32 @@ if (!$input || !is_array($input)) {
     error('Invalid settings data', 400, 'VALIDATION_ERROR');
 }
 
+// Basic validation for SEO / sharing fields (applies to both session admin & API tokens)
+if (array_key_exists('site_url', $input)) {
+    $siteUrl = trim((string)$input['site_url']);
+    if ($siteUrl !== '' && !preg_match('#^https?://[^\s/$.?#].[^\s]*$#i', $siteUrl)) {
+        error('Invalid site_url (must start with http:// or https://)', 400, 'VALIDATION_ERROR');
+    }
+    $input['site_url'] = rtrim($siteUrl, '/');
+}
+if (array_key_exists('twitter_site', $input)) {
+    $handle = trim((string)$input['twitter_site']);
+    if ($handle !== '') {
+        $handle = '@' . ltrim($handle, '@');
+        if (!preg_match('/^@[A-Za-z0-9_]{1,30}$/', $handle)) {
+            error('Invalid twitter_site handle', 400, 'VALIDATION_ERROR');
+        }
+    }
+    $input['twitter_site'] = $handle;
+}
+if (array_key_exists('default_og_image', $input)) {
+    $img = trim((string)$input['default_og_image']);
+    if ($img !== '' && preg_match('/^(javascript|vbscript|data):/i', preg_replace('/[\x00-\x20\x7F]/', '', $img))) {
+        error('Invalid default_og_image URL', 400, 'VALIDATION_ERROR');
+    }
+    $input['default_og_image'] = $img;
+}
+
 // When called via Bearer API token, strictly enforce safe option whitelist and value validation
 if (isTokenAuth()) {
     $supportedLangs = ['zh-CN', 'en-US', 'ja-JP', 'ko-KR', 'de-DE', 'fr-FR', 'es-ES'];

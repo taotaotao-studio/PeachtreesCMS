@@ -32,6 +32,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j$(nproc) pdo_mysql gd zip \
     && a2enmod rewrite \
+    && printf '<Directory /var/www/html>\n    AllowOverride All\n</Directory>\n' > /etc/apache2/conf-available/peachtrees.conf \
+    && a2enconf peachtrees \
     && rm -rf /var/lib/apt/lists/*
 
 # Frontend build output (index.html, admin.html, assets/, languages/, imgs/,

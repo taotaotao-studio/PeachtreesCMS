@@ -30,10 +30,18 @@
    `publicUrl()` 内置兼容垫片自动重映射到 `content/` 下；确认无存量数据后
    可移除该垫片。
 
-## 3. 生产环境（构建一次、到处运行）
+## 3. 生产环境（BrowserRouter 与基础路径）
 
-Vite `base: './'`——所有 URL 统一拼相对 base，支持主域名根目录或任意
-子目录（如 `/blog/`）部署，无需任何构建参数。
+自 1.0.0 起前端路由切换为 `BrowserRouter`（以便生成不带 `#` 的标准文章 URL，
+配合服务端 `pt_api/render.php` 注入 X/Open Graph 分享预览卡片与统计代码）：
+
+- 默认 `base: '/'`（适用于绝大多数域名根目录部署，如 `https://example.com/`）。
+- 如需部署到子目录（如 `https://example.com/blog/`），在构建前端时指定
+  `VITE_BASE_PATH=/blog/` 即可。
+- 数据库中的文章正文仍保存站点相对路径（`content/uploads/...`），前台渲染
+  （`sanitizeHtml`）与后台编辑器（`TiptapEditor`）均通过 `publicUrl()` 自动
+  补全站点根前缀，确保在 `/post/<slug>` 或 `/admin/posts/edit/<id>` 嵌套路由下
+  媒体资源正常加载。
 
 ## 4. 开发环境（pnpm dev）
 

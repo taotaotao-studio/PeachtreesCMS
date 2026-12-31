@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { tagsAPI } from '../../services/api'
 import { useTheme } from '../../contexts/ThemeContext'
+import { publicUrl } from '../../utils/path'
 
 function normalizeNavUrl(url) {
   const raw = String(url || '').trim()
@@ -9,7 +10,7 @@ function normalizeNavUrl(url) {
   const cleaned = raw.replace(/[\x00-\x20\x7F]/g, '')
   const lower = cleaned.toLowerCase()
   if (/^(javascript|vbscript|data):/.test(lower) || lower.startsWith('//')) return ''
-  // Normalize #/post/about -> /post/about for HashRouter internal links
+  // Normalize legacy #/post/about -> /post/about for BrowserRouter internal links
   if (cleaned.startsWith('#/')) return cleaned.slice(1)
   if (lower.startsWith('http://') || lower.startsWith('https://') || cleaned.startsWith('/')) {
     return cleaned
@@ -75,7 +76,7 @@ export default function CategoryNav({ className = '' }) {
               </li>
             )
           }
-          const href = isInternal ? `#${item.url}` : item.url
+          const href = isInternal ? publicUrl(item.url) : item.url
           return (
             <li key={item.id || `nav-${idx}`} className="nav-custom-link">
               <a

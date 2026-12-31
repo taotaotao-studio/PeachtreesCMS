@@ -251,7 +251,7 @@ export default function Comments() {
                         {post ? (
                           <span className="d-flex align-items-center gap-1">
                             <a
-                              href={publicUrl(`/#/post/${post.slug || comment.post_id}`)}
+                              href={publicUrl(`/post/${post.slug || comment.post_id}`)}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="text-decoration-none"

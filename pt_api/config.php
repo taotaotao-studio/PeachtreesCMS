@@ -89,7 +89,7 @@ define('WATERMARK_REL_PREFIX', 'content/watermark');
 
 // CMS version (shown in the admin panel; the updater compares it against the
 // latest GitHub release tag)
-define('PT_VERSION', '0.9.0');
+define('PT_VERSION', '1.0.0');
 
 // Upload URL configuration
 // ⚠️ DEPRECATED (historical only): since the path convention update, backend APIs
@@ -137,8 +137,8 @@ function getDB(): PDO {
     return $pdo;
 }
 
-// Start Session
-if (session_status() === PHP_SESSION_NONE) {
+// Start Session (skipped for stateless HTML/RSS renderers that define PT_NO_SESSION)
+if (session_status() === PHP_SESSION_NONE && !defined('PT_NO_SESSION')) {
     // Session storage directory.
     //
     // SECURITY: session files contain a PLAINTEXT captcha answer, and the file

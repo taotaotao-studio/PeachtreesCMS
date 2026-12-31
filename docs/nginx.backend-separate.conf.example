@@ -25,9 +25,9 @@
 #
 # 并确保 php-fpm 的 open_basedir 允许 PHP 读写 /var/www/html/blog/content/。
 #
-# 前端构建配置（与同目录方案一致）：
-#   vite.config.js → base: '/blog/'
-#   pt_frontend/.env → VITE_API_BASE_URL=/blog/pt_api/
+# 前端构建配置（子目录部署时在构建前设置环境变量）：
+#   VITE_BASE_PATH=/blog/
+#   VITE_API_BASE_URL=/blog/pt_api/
 
 server {
     listen 80;
@@ -72,9 +72,13 @@ server {
         include fastcgi_params;
     }
 
-    # 前端静态资源 + content/ 用户内容目录
+    # 前端静态资源 + content/ 用户内容目录 + BrowserRouter 服务端 Meta 注入
+    location = /blog/ {
+        rewrite ^ /blog/pt_api/render.php last;
+    }
+
     location /blog/ {
-        try_files $uri $uri/ =404;
+        try_files $uri /blog/pt_api/render.php?$query_string;
 
         # 安全响应头
         add_header X-Content-Type-Options nosniff;

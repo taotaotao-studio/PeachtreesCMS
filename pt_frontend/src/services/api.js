@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { getSiteBase } from '../utils/path'
 
 // 动态获取 API 基础 URL 的辅助函数
 export const getApiBaseURL = () => {
@@ -7,16 +8,13 @@ export const getApiBaseURL = () => {
     return import.meta.env.VITE_API_BASE_URL || '/PeachtreesCMS/pt_api/';
   }
 
-  // 2. 生产环境（“构建一次，到处运行”）：从当前页面路径自动推导
-  //    兼容 /blog/index.html、/blog/、/blog 三种 URL 形态
-  let path = window.location.pathname;
-  // 去掉文件名部分（/blog/index.html -> /blog）
-  if (/[^/]+\.[^/]+$/.test(path)) {
-    path = path.replace(/[^/]+\.[^/]+$/, '');
+  // 2. 生产环境：优先使用构建期指定的 VITE_API_BASE_URL，否则基于站点根路径（getSiteBase）推导
+  //    BrowserRouter 下 window.location.pathname 可能是 /post/slug 或 /admin/posts，不能直接拿它拼接
+  if (import.meta.env.VITE_API_BASE_URL) {
+    const custom = String(import.meta.env.VITE_API_BASE_URL).trim();
+    return custom.endsWith('/') ? custom : `${custom}/`;
   }
-  // 去掉末尾斜杠（/blog/ -> /blog）
-  path = path.replace(/\/+$/, '');
-  return `${path}/pt_api/`.replace(/\/+/g, '/');
+  return `${getSiteBase()}pt_api/`.replace(/\/+/g, '/');
 }
 
 export const baseURL = getApiBaseURL()

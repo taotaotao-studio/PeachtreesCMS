@@ -42,6 +42,7 @@ const UPDATE_REQUIRED_ENTRIES = [
     'content/themes/default/style.css',
     'pt_api/install.php',
     'pt_api/config.php',
+    'pt_api/render.php',
     'pt_api/.env.example',
 ];
 
@@ -102,44 +103,70 @@ function updateFetchBody(string $url, int $timeout = 60): ?string {
 }
 
 /**
- * Resolve the latest release. Returns [tag => string, zipUrl => string|null].
+ * Resolve the latest release. Returns [tag => string, zipUrl => string, shaUrl => string].
  */
 function fetchLatestRelease(): array {
-    $context = stream_context_create([
-        'http' => [
-            'method' => 'GET',
-            'header' => "Accept: application/vnd.github+json\r\n"
-                . 'User-Agent: PeachtreesCMS-Updater/' . normalizeVersion(PT_VERSION),
-            'timeout' => 15,
-            'follow_location' => 1,
-            'max_redirects' => 5,
-        ],
-    ]);
-    $body = @file_get_contents('https://api.github.com/repos/' . updateRepo() . '/releases/latest', false, $context);
-    if ($body === false && function_exists('curl_init')) {
-        // stream_context may be blocked (allow_url_fopen=0); retry with curl
-        $ch = curl_init('https://api.github.com/repos/' . updateRepo() . '/releases/latest');
+    $url = 'https://api.github.com/repos/' . updateRepo() . '/releases/latest';
+    $headers = [
+        'Accept: application/vnd.github+json',
+        'User-Agent: PeachtreesCMS-Updater/' . normalizeVersion(PT_VERSION),
+    ];
+    $ghToken = trim((string)($_ENV['GITHUB_TOKEN'] ?? ''));
+    if ($ghToken !== '') {
+        $headers[] = 'Authorization: Bearer ' . $ghToken;
+    }
+
+    $body = null;
+    $status = 0;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_MAXREDIRS => 5,
             CURLOPT_TIMEOUT => 15,
             CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_HTTPHEADER => [
-                'Accept: application/vnd.github+json',
-                'User-Agent: PeachtreesCMS-Updater/' . normalizeVersion(PT_VERSION),
+            CURLOPT_HTTPHEADER => $headers,
+        ]);
+        $res = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        curl_close($ch);
+        if (is_string($res) && $res !== '') {
+            $body = $res;
+        }
+    } else {
+        $context = stream_context_create([
+            'http' => [
+                'method' => 'GET',
+                'header' => implode("\r\n", $headers),
+                'timeout' => 15,
+                'follow_location' => 1,
+                'max_redirects' => 5,
+                'ignore_errors' => true,
             ],
         ]);
-        $body = curl_exec($ch);
-        curl_close($ch);
+        $res = @file_get_contents($url, false, $context);
+        foreach ($http_response_header ?? [] as $h) {
+            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $h, $m)) {
+                $status = (int)$m[1];
+            }
+        }
+        if (is_string($res) && $res !== '') {
+            $body = $res;
+        }
     }
-    if (!is_string($body) || $body === '') {
+
+    if ($status === 404) {
+        throw new RuntimeException('The repository has no releases yet. Publish the first GitHub Release (v* tag) to enable updates.');
+    }
+    if ($status === 403 || $status === 429) {
+        throw new RuntimeException('GitHub API rate limit exceeded. Try again later or configure GITHUB_TOKEN in .env.');
+    }
+    if (!is_string($body) || $body === '' || ($status > 0 && ($status < 200 || $status >= 300))) {
         throw new RuntimeException("Could not reach the update source. Check the server's outbound network.");
     }
     $release = json_decode($body, true);
     if (!is_array($release) || empty($release['tag_name'])) {
-        if (is_array($release) && ($release['message'] ?? '') === 'Not Found') {
-            throw new RuntimeException('The repository has no releases yet. Publish the first GitHub Release (v* tag) to enable updates.');
-        }
         throw new RuntimeException('Update source returned an unexpected response.');
     }
     $zipUrl = null;

@@ -5,7 +5,8 @@
     <title>PeachtreesCMS - Redirecting</title>
     <script>
       var hash = window.location.hash;
-      window.location.replace('./' + (hash && hash.indexOf('#/') === 0 ? hash : '#/admin/login'));
+      var target = (hash && hash.indexOf('#/') === 0) ? hash.slice(2) : 'admin/login';
+      window.location.replace('./' + target);
     </script>
   </head>
   <body></body>
