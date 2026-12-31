@@ -1,53 +1,75 @@
 ---
-title: PeachtreesCMS 简介
+title: PeachtreesCMS Documentation
 layout: default
+---
+
+**Overview** · [Installation](installation) · [Deployment](deployment) · [GitHub Releases](https://github.com/taotaotao-studio/PeachtreesCMS/releases)
+
 ---
 
 # PeachtreesCMS
 
-一个轻量级的内容管理系统（CMS），基于 **PHP + React** 构建。
+A lightweight, open-source content management system built with **React 19 + PHP 8.1+**. Designed for personal blogs, creative portfolios, and micro-publishing — ships as a pre-built release archive with zero server-side Node.js required.
 
-## 特性
+## Highlights
 
-- **前后端分离** — PHP RESTful API + React SPA（HashRouter）
-- **双端入口** — 前台 `index.html` + 后台 `admin.html`
-- **大片模式** — 支持封面媒体（图片/视频）的大图展示文章
-- **主题系统** — 可替换的 `theme/` 样式包
-- **页面风格** — 每篇文章可独立选择 `pattern/` 样式
-- **邮件发布** — 通过邮件发送文章（需配置插件）
-- **RSS 订阅** — 内置 RSS Feed
-- **导入导出** — 兼容 WordPress WXR 格式
+- **Single-Entry SPA with Clean URLs** — React 19 + `BrowserRouter` (`/post/<slug>`), with admin styles lazily loaded and isolated to `/admin/*`.
+- **Rich Social Sharing Cards (X / Open Graph)** — Server-side HTML injection via `pt_api/render.php` automatically outputs `<title>`, `<meta name="description">`, `<link rel="canonical">`, Open Graph (`og:*`), and X / Twitter Cards (`summary_large_image` / `summary`) so link previews work natively on X, Telegram, Discord, and search engines.
+- **Four Post Formats** — Standard articles (`normal`), full-bleed hero cover articles (`big-picture`), untitled micro-posts (`tweet`), and masonry portfolio galleries (`works`).
+- **Unified `content/` Directory** — User uploads, custom PNG watermarks, themes, and page styles live under `content/` (similar to WordPress `wp-content`), cleanly separated from upgradeable application code.
+- **7 Built-In Languages** — English, 简体中文, 日本語, 한국어, Deutsch, Français, Español.
+- **SEO & Analytics Settings** — Configure site description, canonical URL, default OG share image, X handle (`twitter:site`), and Google Analytics (GA4) / Baidu Tongji codes (public pages only, with automatic SPA route-change tracking).
+- **Single-Pass Media Pipeline** — Drag-and-drop uploads with automatic EXIF orientation fix, configurable max long-edge resizing, and optional text or PNG watermarking.
+- **WordPress WXR Import/Export & RSS 2.0** — Migrate categories, posts, and comments with one click, plus built-in RSS feed generation.
+- **Comment Moderation & Whitelist** — CAPTCHA protection, approval workflow, trusted auto-approve emails, and blocklists.
+- **One-Click Self-Updater** — Verifies `release.zip` + SHA-256 checksums directly from GitHub Releases while preserving `content/` and `pt_api/.env`.
+- **Optional MCP Server (`pt_mcp`)** — Streamable HTTP Model Context Protocol server with scoped Personal Access Tokens (`Authorization: Bearer`) for AI-assisted publishing.
 
-## 技术栈
+## Tech Stack
 
-| 层级 | 技术 |
+| Layer | Technologies |
 |---|---|
-| 前端 | React 19, React Router 7 (HashRouter), Vite, Tiptap Editor, Swiper |
-| 后端 | PHP 8.x (PDO), MySQL, Session 认证 |
-| 部署 | Nginx / Apache, PHP-FPM |
+| Frontend | React 19, React Router 7 (`BrowserRouter`), Vite 8 (Rolldown), Bootstrap 5 (admin-only), TipTap, Swiper |
+| Backend | PHP 8.1+ (PDO), MySQL 5.7+ / MariaDB 10.5+, Session Auth + Scoped API Tokens |
+| Deployment | Nginx / Apache + PHP-FPM, or official Docker image (`php:8.2-apache`) |
 
-## 目录结构
+## Directory Structure
 
-```
+### Repository Layout
+
+```text
 PeachtreesCMS/
-├── pt_api/              ← PHP REST API
-├── pt_frontend/         ← React 前端源码
-├── nginx.conf.example   ← Nginx 配置（同目录部署）
-├── nginx.backend-separate.conf.example  ← Nginx 配置（后端分离）
-└── data-init.sql        ← 数据库初始化脚本
+├── pt_api/                  # PHP RESTful API & server-side renderer (render.php)
+├── pt_frontend/             # React + Vite frontend source
+├── pt_mcp/                  # Optional Streamable HTTP MCP server
+├── docker/                  # Official Dockerfile & docker-compose.yml
+├── docs/                    # Architecture, Nginx examples & deployment guides
+└── scripts/                 # Release packager (package.js) & local Nginx setup
 ```
 
-### 部署后的运行目录
+### Deployed Runtime Layout
 
+```text
+/var/www/html/               # Web root
+├── index.html               # Single-entry SPA HTML
+├── admin.html               # Legacy admin redirect helper
+├── assets/                  # Compiled JS/CSS bundles
+├── languages/               # 7 frontend i18n JSON packs
+├── imgs/                    # Built-in static images
+├── content/                 # ★ User-mutable data (preserved across upgrades)
+│   ├── uploads/             # Uploaded images & videos
+│   ├── watermark/           # Custom PNG watermark
+│   ├── themes/              # Theme packages
+│   └── patterns/            # Page style patterns
+├── .htaccess                # Apache security & BrowserRouter rewrite rules
+└── pt_api/                  # PHP backend
+    ├── render.php           # Server-side OG/Twitter meta & analytics injector
+    ├── rss.php              # RSS 2.0 feed
+    ├── config.php           # Core config & path resolution
+    └── ...
 ```
-/var/www/html/blog/      ← 部署根目录（示例）
-├── index.html           ← 前台入口
-├── admin.html           ← 后台入口
-├── assets/              ← Vite 构建产物
-├── pt_api/              ← PHP 后端
-├── upload/              ← 用户上传文件
-├── theme/               ← 主题
-├── pattern/             ← 页面风格
-├── languages/           ← 语言包
-└── imgs/                ← 图片资源
-```
+
+## Next Steps
+
+- Ready to install? Continue to the [Installation Guide](installation).
+- Configuring Nginx, Apache, Docker, or a subdirectory? See the [Deployment Guide](deployment).

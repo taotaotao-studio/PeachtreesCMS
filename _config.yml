@@ -1,7 +1,7 @@
 title: PeachtreesCMS
-description: 一个轻量级的内容管理系统
+description: A lightweight, open-source CMS built with React and PHP
 
-# GitHub Pages 使用 Jekyll 自动渲染 Markdown
+# GitHub Pages renders Markdown automatically with Jekyll
 remote_theme: pages-themes/cayman@v0.2.0
 plugins:
-- jekyll-remote-theme
+  - jekyll-remote-theme

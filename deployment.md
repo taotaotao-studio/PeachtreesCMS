@@ -1,262 +1,188 @@
 ---
-title: PeachtreesCMS 部署方案
+title: Deployment & Upgrade Guide - PeachtreesCMS
 layout: default
 ---
 
-# 部署方案
-
-PeachtreesCMS 提供两种部署方式，区别仅在于 PHP 后端和前端文件是否放在同一个 Web 根目录下。
+[Overview](./) · [Installation](installation) · **Deployment** · [GitHub Releases](https://github.com/taotaotao-studio/PeachtreesCMS/releases)
 
 ---
 
-## 方案一：前后端同目录（推荐）
+# Deployment & Upgrade Guide
 
-所有文件部署在 Nginx/Apache 的同一个 `root` 目录下，`theme/`、`pattern/`、`upload/`、`languages/`、`imgs/` 与 `index.html` 同级，无需额外配置。
+PeachtreesCMS uses `BrowserRouter` paired with `pt_api/render.php` so every public page returns complete Open Graph and X/Twitter Card metadata in the initial HTML response, while static assets (`assets/`, `content/`, `languages/`) are served directly by your web server.
 
-### 目录结构
+---
 
-```
-/var/www/html/blog/           ← Nginx root + 所有文件
-├── index.html                ← 前端入口
-├── admin.html                ← 后台入口
-├── assets/                   ← Vite 构建产物
-├── pt_api/                   ← PHP 后端
-├── upload/                   ← 用户上传文件
-├── theme/                    ← 主题
-├── pattern/                  ← 页面风格
-├── languages/                ← 语言包
-└── imgs/                     ← 图片资源
-```
+## Option 1: Combined Deployment on Nginx (Recommended)
 
-### 前端构建配置
-
-```js
-// vite.config.js
-base: '/blog/',               // 改为实际部署路径
-```
-
-```
-// pt_frontend/.env
-VITE_API_BASE_URL=/blog/pt_api/
-```
-
-### Nginx 配置
+Frontend assets and `pt_api/` live under the same web root (`/var/www/html`).
 
 ```nginx
 server {
     listen 80;
-    root /var/www/html;
-    index index.html;
     server_name your-domain.com;
+    root /var/www/html;
+    index index.html index.php;
 
-    # 拒绝访问敏感文件
-    location ~ /\.env     { deny all; return 404; }
-    location ~ /\.installed { deny all; return 404; }
+    # Allow larger image/video uploads (also raise upload_max_filesize / post_max_size in php.ini)
+    client_max_body_size 50m;
 
-    # PHP 处理
-    location ~ ^/blog/pt_api/(.+\.php)$ {
-        fastcgi_pass unix:/var/run/php/php-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME $document_root/blog/pt_api/$1;
-        include fastcgi_params;
+    # 1. Block dotfiles (.env, .installed, .git) while allowing Let's Encrypt ACME checks
+    location ~ /\.(?!well-known) {
+        deny all;
+        return 404;
+        log_not_found off;
+        access_log off;
     }
 
-    # 前端静态资源
-    location /blog/ {
-        try_files $uri $uri/ =404;
-        add_header X-Content-Type-Options nosniff;
-        add_header X-Frame-Options DENY;
-        add_header X-XSS-Protection "1; mode=block";
+    # 2. Block runtime session & rate-limit directories (CRITICAL — sessions hold captcha answers)
+    location ~ ^/pt_api/(sessions|rate_limits)(/|$) {
+        deny all;
+        return 404;
+        log_not_found off;
+        access_log off;
+    }
+
+    # 3. BrowserRouter + server-side X/OG meta & analytics injection
+    location = / {
+        rewrite ^ /pt_api/render.php last;
+    }
+
+    location / {
+        try_files $uri /pt_api/render.php?$query_string;
+    }
+
+    # 4. PHP-FPM handler
+    location ~ \.php$ {
+        include fastcgi_params;
+        fastcgi_pass unix:/run/php/php-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     }
 }
 ```
 
-### PHP 配置
+> **Important**: `.htaccess` is ignored by Nginx. Always include both security blocks above in your Nginx `server {}` config.
 
-`.env` 中无需设置路径相关变量，config.php 会自动探测：
+---
 
-| 变量 | 自动探测结果 |
-|---|---|
-| `UPLOAD_DIR` | `/var/www/html/blog/upload/` |
-| `THEME_DIR` | `/var/www/html/blog/theme` |
-| `STYLE_DIR` | `/var/www/html/blog/pattern` |
-| `UPLOAD_URL` | `/blog/upload/` |
+## Option 2: Apache / Shared Hosting
 
-### 部署命令
+The repository's root `.htaccess` works out of the box when `mod_rewrite` and `AllowOverride All` are enabled:
+
+- Blocks directory listings (`Options -Indexes`), dotfiles (`.env`, `.installed`, `.git`), and `pt_api/sessions/` / `pt_api/rate_limits/`.
+- Forwards `Authorization` headers to PHP (required for Bearer API tokens / MCP).
+- Routes `/` and all non-file, non-`pt_api/` requests through `pt_api/render.php`.
+
+### Extra Hardening on Shared Hosting
+
+1. **Place `.env` outside the web root**: `pt_api/config.php` automatically searches up to 3 parent directories for `.env`:
+   ```text
+   /home/your_user/
+   ├── .env                # Safe outside public_html
+   └── public_html/
+       ├── index.html
+       ├── .htaccess
+       └── pt_api/
+   ```
+2. **Move sessions outside the web root**: Set `SESSION_DIR=/home/your_user/pt_sessions` in `.env`.
+
+---
+
+## Option 3: Subdirectory & Separated Backend Deployment
+
+For hardened setups where `pt_api/` lives outside the web root (e.g., `/var/www/php/pt_api/`) and the blog is served under `/blog/`:
+
+1. **Build the frontend with your subdirectory base path**:
+   ```bash
+   VITE_BASE_PATH=/blog/ pnpm --dir pt_frontend build
+   ```
+2. **Configure `pt_api/.env`**:
+   ```ini
+   CONTENT_DIR=/var/www/html/blog/content
+   SESSION_DIR=/var/www/php/sessions
+   # Optional if index.html is in a different directory than dirname(CONTENT_DIR):
+   # FRONTEND_INDEX_HTML=/var/www/html/blog/index.html
+   ```
+   Ensure PHP's `open_basedir` allows read/write access to `CONTENT_DIR` and `SESSION_DIR`.
+3. **Nginx example (using a named location with `alias` or root)**:
+   ```nginx
+   location ^~ /blog/content/uploads/ {
+       alias /var/www/html/blog/content/uploads/;
+   }
+
+   location = /blog {
+       return 301 /blog/;
+   }
+
+   location = /blog/ {
+       rewrite ^ /blog/pt_api/render.php last;
+   }
+
+   location /blog/ {
+       alias /var/www/html/blog/;
+       try_files $uri @blog_render;
+   }
+
+   location @blog_render {
+       fastcgi_pass unix:/run/php/php-fpm.sock;
+       include fastcgi_params;
+       fastcgi_param SCRIPT_FILENAME /var/www/php/pt_api/render.php;
+       fastcgi_param SCRIPT_NAME /blog/pt_api/render.php;
+   }
+
+   location ~ ^/blog/pt_api/(.+\.php)$ {
+       fastcgi_pass unix:/run/php/php-fpm.sock;
+       include fastcgi_params;
+       fastcgi_param SCRIPT_FILENAME /var/www/php/pt_api/$1;
+   }
+
+   location /blog/pt_api/ {
+       return 404;
+   }
+   ```
+
+---
+
+## Option 4: Docker
+
+The official image (`docker/Dockerfile`) bundles `php:8.2-apache` (`AllowOverride All` and `mod_rewrite` pre-enabled) with the compiled frontend:
 
 ```bash
-# 1. 构建前端
-cd pt_frontend && npm run build
-
-# 2. 创建目标目录
-mkdir -p /var/www/html/blog
-
-# 3. 复制前端构建产物
-cp -r pt_frontend/dist/* /var/www/html/blog/
-
-# 4. 复制 PHP 后端
-cp -r pt_api /var/www/html/blog/pt_api/
-
-# 5. 复制主题/样式/语言/图片
-cp -r theme pattern languages imgs /var/www/html/blog/
-
-# 6. 创建上传目录并设置权限
-mkdir -p /var/www/html/blog/upload
-chmod 777 /var/www/html/blog/upload
-
-# 7. 配置 .env
-cp pt_api/.env.example /var/www/html/blog/pt_api/.env
-# 编辑 .env 填入数据库密码和 JWT_SECRET
+cd docker
+docker compose up -d
 ```
+
+User uploads, custom themes, and patterns are stored in the `content_data` volume so container upgrades never overwrite user data.
 
 ---
 
-## 方案二：后端分离部署
+## Upgrading
 
-PHP 后端独立放在 Web 根目录之外，适用于安全要求较高的环境。
+Every deployment method follows one rule: **replace application code, never touch `content/` or `pt_api/.env`**.
 
-### 目录结构
+### In-App One-Click Update (Recommended)
+Open **Admin → Settings → System Update** and click **Check for Updates**. When a newer GitHub Release is available:
+- The backend downloads `release.zip` and `release.zip.sha256` server-side from GitHub Releases.
+- Verifies the SHA-256 checksum and checks required/forbidden archive entries.
+- Updates code files while preserving `content/uploads`, `content/watermark`, `pt_api/.env`, `pt_api/.installed`, and `pt_api/sessions` (themes & patterns are updated additively without overwriting existing custom slugs).
 
-```
-/var/www/html/blog/           ← 前端 + 静态资源
-├── index.html
-├── admin.html
-├── assets/
-├── upload/
-├── theme/
-├── pattern/
-├── languages/
-└── imgs/
+> If your server hits GitHub's anonymous API rate limit (60 req/hr), set an optional `GITHUB_TOKEN` in `pt_api/.env`.
 
-/var/www/php/pt_api/          ← PHP 后端（Web 根目录外）
-```
-
-### 前端构建配置
-
-与方案一相同：
-
-```js
-// vite.config.js
-base: '/blog/',
-```
-
-```
-// pt_frontend/.env
-VITE_API_BASE_URL=/blog/pt_api/
-```
-
-### Nginx 配置
-
-```nginx
-server {
-    listen 80;
-    root /var/www/html;
-    index index.html;
-    server_name your-domain.com;
-
-    # 拒绝访问敏感文件
-    location ~ /\.env     { deny all; return 404; }
-    location ~ /\.installed { deny all; return 404; }
-
-    # PHP 处理 — PHP 文件在 Web 根目录外
-    location ~ ^/blog/pt_api/(.+\.php)$ {
-        fastcgi_pass unix:/var/run/php/php-fpm.sock;
-        fastcgi_param SCRIPT_FILENAME /var/www/php/pt_api/$1;
-        include fastcgi_params;
-    }
-
-    # 前端静态资源
-    location /blog/ {
-        try_files $uri $uri/ =404;
-        add_header X-Content-Type-Options nosniff;
-        add_header X-Frame-Options DENY;
-        add_header X-XSS-Protection "1; mode=block";
-    }
-}
-```
-
-### PHP 配置 ⚠️
-
-由于 PHP 代码不在 Web 根目录下，**必须**在 `.env` 中手动配置路径：
-
-```ini
-# .env 路径覆盖（取消注释并填入实际路径）
-UPLOAD_DIR=/var/www/html/blog/upload
-THEME_DIR=/var/www/html/blog/theme
-STYLE_DIR=/var/www/html/blog/pattern
-UPLOAD_URL_BASE=/blog/upload
-```
-
-同时确保 PHP-FPM 的 `open_basedir` 允许 PHP 写入 `/var/www/html/blog/upload/` 目录。
+### Manual / Docker Upgrade
+- **Docker**: `docker compose pull && docker compose up -d`
+- **Manual**: Extract the new `release.zip` over your installation while preserving `content/`, `pt_api/.env`, and `pt_api/.installed`, then delete `pt_api/install.php` and `pt_api/data-init.sql`.
 
 ---
 
-## 共享主机环境（Apache）
+## Verifying X / Open Graph Preview Cards
 
-如果使用共享主机（无法配置 Nginx），PeachtreesCMS 提供以下安全机制：
+Test your live article URL with X's crawler User-Agent:
 
-### `.htaccess` 自动保护
-
-`pt_api/.htaccess` 文件会自动拒绝 `.env` 和 `.installed` 文件的外部访问：
-
-```apache
-<FilesMatch "\.env">
-    Require all denied
-</FilesMatch>
-<FilesMatch "\.installed$">
-    Require all denied
-</FilesMatch>
+```bash
+curl -A "Twitterbot/1.0" -i "https://your-domain.com/post/your-article-slug"
 ```
 
-### 将 `.env` 放在 Web 根目录外
-
-config.php 会自动向上搜索 3 层父目录查找 `.env`：
-
-```
-/home/your_user/              ← 推荐放这里
-├── .env
-└── public_html/
-    └── blog/
-        ├── index.html
-        └── pt_api/
-```
-
----
-
-## 部署到域名根目录
-
-如果要将 PeachtreesCMS 部署到 `domain.com` 而非 `domain.com/blog/`，只需修改以下配置：
-
-```diff
-// vite.config.js
-- base: '/blog/',
-+ base: '/',
-
-// pt_frontend/.env
-- VITE_API_BASE_URL=/blog/pt_api/
-+ VITE_API_BASE_URL=/pt_api/
-```
-
-```diff
-# Nginx
-- location ~ ^/blog/pt_api/(.+\.php)$ {
-+ location ~ ^/pt_api/(.+\.php)$ {
--     fastcgi_param SCRIPT_FILENAME $document_root/blog/pt_api/$1;
-+     fastcgi_param SCRIPT_FILENAME $document_root/pt_api/$1;
-  }
-
-- location /blog/ { try_files $uri $uri/ =404; }
-+ location / { try_files $uri $uri/ =404; }
-```
-
-PHP 端和前端代码无需任何更改，路径全部自动探测。
-
----
-
-## 两种方案对比
-
-| | 同目录（推荐） | 后端分离 |
-|---|---|---|
-| 配置复杂度 | 低，零额外配置 | 中，需手动设置路径 |
-| 安全隔离 | PHP 在 Web 根目录下 | PHP 在 Web 根目录外 |
-| `.env` 配置 | 无需路径相关变量 | 需设置 `UPLOAD_DIR` 等 |
-| 适用场景 | 大多数环境 | 安全要求较高的生产环境 |
+Confirm that:
+1. The response returns **`HTTP/2 200`** (with no `Set-Cookie` header).
+2. `<head>` directly contains `og:title`, `og:description`, `og:image`, `twitter:card`, `twitter:title`, `twitter:description`, and `twitter:image`.
+3. The `twitter:image` URL is a full `https://...` URL returning `200 OK` (JPG/PNG/WEBP/GIF under 5 MB; SVG is not supported by X).

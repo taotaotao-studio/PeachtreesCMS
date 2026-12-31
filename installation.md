@@ -1,81 +1,123 @@
 ---
-title: PeachtreesCMS 安装指南
+title: Installation Guide - PeachtreesCMS
 layout: default
 ---
 
-# 安装指南
+[Overview](./) · **Installation** · [Deployment](deployment) · [GitHub Releases](https://github.com/taotaotao-studio/PeachtreesCMS/releases)
 
-## 环境要求
+---
 
-| 组件 | 版本要求 |
+# Installation Guide
+
+## System Requirements
+
+| Component | Requirement |
 |---|---|
-| PHP | 8.0+（需启用 `pdo_mysql`、`fileinfo`、`mbstring`、`json`） |
-| MySQL | 5.7+ 或 MariaDB 10.3+ |
-| Web 服务器 | Nginx 或 Apache（推荐 Nginx） |
-| Node.js | 18+（仅构建前端时需要） |
+| PHP | **8.1+** with `pdo`, `pdo_mysql`, `fileinfo`, `gd` enabled (`zip` & `curl` recommended for one-click updates) |
+| Database | **MySQL 5.7+** / **8.0+** or **MariaDB 10.5+** |
+| Web Server | **Nginx** + PHP-FPM, or **Apache** with `mod_rewrite` & `AllowOverride All` |
+| Node.js | Not required for release packages (Node 20+ & pnpm only needed if building from source) |
 
-## 安装步骤
+---
 
-### 1. 克隆代码
+## Option 1: Install from Release Archive (Recommended)
 
-```bash
-git clone https://github.com/taotaotao-studio/PeachtreesCMS.git
-cd PeachtreesCMS
-```
+### 1. Download and Extract
 
-### 2. 构建前端
+Download `release.zip` from [GitHub Releases](https://github.com/taotaotao-studio/PeachtreesCMS/releases) and extract it to your web root (e.g., `/var/www/html/`):
 
 ```bash
-cd pt_frontend
-npm install
-npm run build
-cd ..
+unzip release.zip -d /var/www/html
 ```
 
-构建产物在 `pt_frontend/dist/` 目录下。
+### 2. Set Directory Permissions
 
-### 3. 创建数据库
+Ensure your web server / PHP-FPM user (e.g., `www-data`) can write to `pt_api/` (for initial `.env` creation and updates) and `content/uploads/` (and `content/watermark/`):
 
-登录 MySQL 并创建数据库：
+```bash
+mkdir -p /var/www/html/content/uploads /var/www/html/content/watermark
+chown -R www-data:www-data /var/www/html/content/uploads /var/www/html/content/watermark /var/www/html/pt_api
+chmod 2775 /var/www/html/content/uploads /var/www/html/content/watermark
+```
+
+> Avoid `chmod 777` in production. Group-writable `2775` (directories) and `664` (files) keep uploads secure while letting PHP-FPM write cleanly.
+
+### 3. Configure Your Web Server
+
+Configure Nginx or Apache so that `/` and non-file routes pass through `pt_api/render.php` and sensitive paths (`.env`, `pt_api/sessions/`) are blocked. See the [Deployment Guide](deployment) for ready-to-use configs.
+
+### 4. Create the Database
+
+Create an empty UTF-8 database in MySQL / MariaDB:
 
 ```sql
 CREATE DATABASE peachtrees DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 ```
 
-### 4. 配置环境
+### 5. Run the Web Installer
+
+Open `https://your-domain.com/pt_api/install.php` in your browser:
+
+1. Verify all environment checks pass.
+2. Enter your database host, database name, username, and password.
+3. Choose your administrator username, email, and password.
+4. Click **Install** — the wizard creates all tables, writes `pt_api/.env`, and drops the `.installed` lock file.
+
+### 6. Post-Install Security Cleanup
+
+Once installation finishes, **delete the installer and SQL schema files** from production:
 
 ```bash
-# 从模板创建配置文件
-cp pt_api/.env.example pt_api/.env
-
-# 编辑 .env，填入实际的数据库连接信息
-# DB_HOST=localhost
-# DB_NAME=peachtrees
-# DB_USER=your_user
-# DB_PASS=your_password
-# JWT_SECRET=<随机字符串>
+rm -f /var/www/html/pt_api/install.php /var/www/html/pt_api/data-init.sql
 ```
 
-> **注意**：`JWT_SECRET` 务必改为一个足够长的随机字符串，用于 API Token 签名。
+### 7. Access Your Site
 
-### 5. 部署文件
+- **Homepage**: `https://your-domain.com/`
+- **Admin Dashboard**: `https://your-domain.com/admin/login`
 
-将构建产物和 PHP 后端部署到 Web 服务器的目标目录（详见[部署方案](deployment)）。
+---
 
-### 6. 运行安装向导
+## Option 2: Docker Quick Start
 
-访问 `http://your-domain.com/blog/install.php`（路径取决于部署方式），填写数据库信息，点击安装。
+```bash
+git clone https://github.com/taotaotao-studio/PeachtreesCMS.git
+cd PeachtreesCMS/docker
+docker compose up -d
+```
 
-安装向导会自动：
-- 创建数据表
-- 写入 `.env` 配置文件
-- 生成安装锁文件 `.installed`
+Then open `http://localhost:8080/pt_api/install.php` to finish setup. User data is persisted in named volumes (`content_data` and `db_data`), and PHP sessions are stored outside the web root at `/var/www/sessions`.
 
-安装完成后，**务必删除 `install.php`**。
+---
 
-### 7. 完成
+## Option 3: Build from Source
 
-- 前台首页：`http://your-domain.com/blog/`
-- 后台登录：`http://your-domain.com/blog/admin.html#/admin/login`
+Use this if you are customizing the frontend or deploying under a **subdirectory** (e.g. `https://example.com/blog/`):
 
-默认管理员账号在安装时自动创建，请通过安装向导设置。
+```bash
+git clone https://github.com/taotaotao-studio/PeachtreesCMS.git
+cd PeachtreesCMS
+pnpm --dir pt_frontend install
+
+# Root domain deployment (default base: '/'):
+pnpm build
+
+# Or subdirectory deployment (e.g., /blog/):
+VITE_BASE_PATH=/blog/ pnpm --dir pt_frontend build
+```
+
+To build a clean, verified `release.zip` + `release.zip.sha256` archive locally:
+
+```bash
+pnpm package
+```
+
+---
+
+## Recommended Post-Install Settings
+
+After signing in to **Admin → Settings**:
+
+- **Social Sharing & SEO (X / Open Graph)**: Set your **Site Description**, optional **Canonical Site URL** (recommended behind reverse proxies/CDNs), **X / Twitter Handle** (`@yourhandle`), and a **Default Share Cover Image** (`1200×630` JPG/PNG; SVG is not supported by X).
+- **Website Analytics**: Optionally enter your **Google Analytics (GA4)** Measurement ID (e.g. `G-XXXXXXXXXX`) or **Baidu Tongji** site ID (or paste full `<script>` snippets). Analytics are injected on public pages only and never loaded inside `/admin/*`.
+- **Media Settings**: In **Admin → Media**, configure max image long-edge resizing (default `2560px`) and optional text or PNG watermarking.
